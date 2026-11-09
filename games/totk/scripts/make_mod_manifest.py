@@ -127,8 +127,8 @@ TWO_K = ('DynamicTextureAllocatorMem', 'Graphics')     # the two heaps scripts/m
 
 
 def heap_sizes(byml):
-    """System/HeapSize/Product.Nin_NX_NVN.HeapDef.byml (BYML v7, "YB") -> {heap name: Size in KiB}."""
-    assert byml[:2] == b'YB' and struct.unpack_from('<H', byml, 2)[0] == 7
+    """System/HeapSize/Product.Nin_NX_NVN.HeapDef.byml (retail v7 or mod v2, "YB") -> sizes in KiB."""
+    assert byml[:2] == b'YB' and struct.unpack_from('<H', byml, 2)[0] in (2, 7)
     keys_at, _, root = struct.unpack_from('<III', byml, 4)
     count = struct.unpack_from('<I', byml, keys_at)[0] >> 8
     offsets = struct.unpack_from(f'<{count + 1}I', byml, keys_at + 4)

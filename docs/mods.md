@@ -262,6 +262,13 @@ What the build does, in order:
 
 The iPhone / iPad build merges the same way: `--mod` with `--platform ios`.
 
+To keep two Mac editions of a Tears of the Kingdom mod installed together, build each with `--mod <folder> --mod-variant Base` or
+`--mod <folder> --mod-variant Recommended` (and the matching game update). Each app bundles its own checked RomFS
+manifest and uses a separate `TOTK-Base` or `TOTK-Recommended` folder under `~/Library/Application Support/MacNativeGames`
+for saves, settings and caches. Do not combine this option with `--install-mod-romfs`. This does not add support for
+extra code modules: the limitations in the table above still apply. When folder-based save sync is enabled, variants
+also use separate `Variants/TOTK-Base` and `Variants/TOTK-Recommended` folders under the game's sync folder.
+
 What else a mod's `exefs/` may hold:
 
 | In the mod's `exefs/` | Result |

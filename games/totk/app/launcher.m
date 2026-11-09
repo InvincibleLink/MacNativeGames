@@ -300,7 +300,16 @@ int runtime_app_launch(int argc, char **argv, char ***boot) {
             return 1;
         }
         NSString *home = NSHomeDirectory();
-        NSString *data = [home stringByAppendingPathComponent:@"Library/Application Support/MacNativeGames/" GAME_FOLDER];   /* game_version.h: TOTK, BotW */
+        NSString *dataFolder = [NSBundle.mainBundle objectForInfoDictionaryKey:@"MNGDataFolder"];
+        if (!dataFolder) dataFolder = @GAME_FOLDER;
+        if (![dataFolder isKindOfClass:NSString.class] || !dataFolder.length ||
+            ![dataFolder.lastPathComponent isEqualToString:dataFolder] ||
+            [dataFolder isEqualToString:@"."] || [dataFolder isEqualToString:@".."]) {
+            show_error(@"Invalid app data folder."); return 1;
+        }
+        NSString *data = [[home stringByAppendingPathComponent:@"Library/Application Support/MacNativeGames"] stringByAppendingPathComponent:dataFolder];
+        /* A mod variant has its own local saves and must also have its own cloud save namespace. */
+        if (![dataFolder isEqualToString:@GAME_FOLDER]) setenv("TOTK_SAVE_NAMESPACE", dataFolder.UTF8String, 1);
         NSString *logs = [home stringByAppendingPathComponent:@"Library/Logs/MacNativeGames"];
         /* Folders the environment already names are kept (open --env TOTK_PROFILE_DIR=... runs a test on a save copy,
            TOTK_GAME_SLOT_DIR shares one game slot with another build of the game: one game at a time on the Mac). */
@@ -397,10 +406,13 @@ int runtime_app_launch(int argc, char **argv, char ***boot) {
             if (!getenv("TOTK_CLOUD_SAVE_DIR") && !getenv("TOTK_CLOUD_SAVE_FOLDER") && !chosen.length) chosen = cloud_folder_offer(sync);
             if (!getenv("TOTK_CLOUD_SAVE_DIR") && chosen.length) setenv("TOTK_CLOUD_SAVE_FOLDER", chosen.fileSystemRepresentation, 0);
         }
-        /* Player mods (runtime/romfs.c): <data>/mods/<version>/manifest.tsv, when present. With no controller connected at
-           start, <data>/mods/<version>-keyboard takes its place when it holds a manifest (keyboard key icons in the prompts:
+        /* Bundled variants use their sealed mods; other apps use <data>/mods/<version>/manifest.tsv when present.
+           With no controller connected at start, a sibling <version>-keyboard takes its place when it holds a manifest
+           (keyboard key icons in the prompts:
            scripts/make_button_icons.py --style keyboard or azerty). The fonts are read once, so it holds for the session. */
-        NSString *mods = [data stringByAppendingPathComponent:@"mods/" TOTK_GAME_DIR];
+        NSString *bundledMods = [root stringByAppendingPathComponent:@"mods/" TOTK_GAME_DIR];
+        NSString *mods = [NSFileManager.defaultManager fileExistsAtPath:[bundledMods stringByAppendingPathComponent:@"manifest.tsv"]]
+            ? bundledMods : [data stringByAppendingPathComponent:@"mods/" TOTK_GAME_DIR];
         NSString *keyboardMods = [mods stringByAppendingString:@"-keyboard"];
         if (!getenv("TOTK_ROMFS_MODS") && [NSFileManager.defaultManager fileExistsAtPath:[keyboardMods stringByAppendingPathComponent:@"manifest.tsv"]] &&
             !controller_connected())

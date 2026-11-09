@@ -1,4 +1,5 @@
 """Real folder-sync transactions: separate user identities, backups and invalid remote metadata."""
+import os
 from pathlib import Path
 import plistlib
 import subprocess
@@ -26,10 +27,22 @@ class CloudSave(unittest.TestCase):
     def tearDownClass(cls):
         cls.temp.cleanup()
 
-    def run_save(self, cloud, profile, uid, mode):
+    def run_save(self, cloud, profile, uid, mode, namespace=None):
+        env = dict(os.environ)
+        env.pop('TOTK_SAVE_NAMESPACE', None)
+        if namespace is not None:
+            env['TOTK_SAVE_NAMESPACE'] = namespace
         run = subprocess.run([str(self.exe), str(cloud), str(profile), uid, mode],
-                             capture_output=True, text=True, timeout=30)
+                             capture_output=True, text=True, timeout=30, env=env)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+
+    def test_mod_variants_sync_separately_from_each_other_and_original(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); cloud = root / 'cloud'
+            for namespace in (None, 'TOTK-Base', 'TOTK-Recommended'):
+                self.run_save(cloud, root / (namespace or 'original'), A, 'push', namespace)
+            for relative in ('', 'Variants/TOTK-Base', 'Variants/TOTK-Recommended'):
+                self.assertEqual((cloud / relative / f'Users/{A}/Saves/current/progress.sav').read_text(), A)
 
     def test_users_keep_separate_remote_state_and_backups(self):
         with tempfile.TemporaryDirectory() as tmp:

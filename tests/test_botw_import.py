@@ -18,8 +18,8 @@ BOTW = ROOT / 'games/botw/scripts'
 TITLE = 0x01007EF00011E000
 
 
-def program(update=False, managed=True, title=TITLE):
-    data = nca(managed, title=title)
+def program(update=False, managed=True, title=TITLE, main=b'synthetic main'):
+    data = nca(managed, title=title, main=main)
     if not update:
         return data
     header = bytearray(b''.join(decrypt(HEADER, modes.XTS(i.to_bytes(16, 'big')),
@@ -80,6 +80,74 @@ class BotwImport(unittest.TestCase):
         self.update.write_bytes(partition([('update.nca', program(True)), ('key.tik', ticket(bad_key=True))]))
         with self.assertRaisesRegex(ValueError, 'Conflicting common tickets'):
             module.programs(self.base, load_keys(self.keys), self.update)
+
+    def combined_updates(self, second=b'supported main'):
+        self.base.write_bytes(partition([
+            ('base.nca', program(False, False)),
+            ('old.nca', program(True, False, main=b'old main')),
+            ('chosen.nca', program(True, False, main=second)),
+        ]))
+        expected = {'exefs_sha256': {'main': hashlib.sha256(b'supported main').hexdigest()}}
+        manifest = self.root / 'expected.json'
+        manifest.write_text(json.dumps(expected))
+        return expected, manifest
+
+    def test_combined_updates_select_same_verified_code_and_romfs(self):
+        expected, manifest = self.combined_updates()
+        result = subprocess.run([sys.executable, BOTW / 'extract_exefs.py', self.base,
+                                 '--keys', self.keys, '--output', self.root / 'exefs', '--expected', manifest],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.root / 'exefs/main').read_bytes(), b'supported main')
+        spec = importlib.util.spec_from_file_location('botw_romfs', BOTW / 'extract_romfs.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        self.assertEqual(module.programs(self.base, load_keys(self.keys), expected=expected)[1]['name'], 'chosen.nca')
+
+    def test_combined_updates_reject_unknown_version(self):
+        _, manifest = self.combined_updates(second=b'unsupported main')
+        result = subprocess.run([sys.executable, BOTW / 'extract_exefs.py', self.base,
+                                 '--keys', self.keys, '--output', self.root / 'exefs', '--expected', manifest],
+                                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('found 0', result.stderr)
+        self.assertFalse((self.root / 'exefs').exists())
+
+    def test_combined_updates_match_across_supported_versions(self):
+        _, supported = self.combined_updates()
+        other = self.root / 'other.json'
+        other.write_text(json.dumps({'exefs_sha256': {'main': hashlib.sha256(b'not present').hexdigest()}}))
+        result = subprocess.run([sys.executable, BOTW / 'extract_exefs.py', self.base, '--keys', self.keys,
+                                 '--output', self.root / 'exefs', '--expected', other, '--expected', supported],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.root / 'exefs/main').read_bytes(), b'supported main')
+
+    def test_combined_updates_reject_two_supported_versions(self):
+        _, supported = self.combined_updates()
+        other = self.root / 'other.json'
+        other.write_text(json.dumps({'exefs_sha256': {'main': hashlib.sha256(b'old main').hexdigest()}}))
+        result = subprocess.run([sys.executable, BOTW / 'extract_exefs.py', self.base, '--keys', self.keys,
+                                 '--output', self.root / 'exefs', '--expected', other, '--expected', supported],
+                                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('found 2', result.stderr)
+
+    def test_combined_updates_require_explicit_version(self):
+        self.combined_updates()
+        result = subprocess.run([sys.executable, BOTW / 'extract_exefs.py', self.base,
+                                 '--keys', self.keys, '--output', self.root / 'exefs'], capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('--expected', result.stderr)
+
+    def test_combined_updates_reject_ambiguous_matches(self):
+        _, manifest = self.combined_updates(second=b'old main')
+        manifest.write_text(json.dumps({'exefs_sha256': {'main': hashlib.sha256(b'old main').hexdigest()}}))
+        result = subprocess.run([sys.executable, BOTW / 'extract_exefs.py', self.base,
+                                 '--keys', self.keys, '--output', self.root / 'exefs', '--expected', manifest],
+                                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('found 2', result.stderr)
 
     def test_separate_install_removes_cached_dlc_and_configuration(self):
         tree = self.root / 'tree'

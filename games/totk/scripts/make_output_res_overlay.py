@@ -108,8 +108,9 @@ except Exception as error:          # a mod file that is not a HeapDef at all
 assert len(byml) == info.decompressed_size, args.heapdef or 'the RomFS HeapDef'
 base = bytes(byml)
 
-# BYML v7, little endian ("YB"): hash nodes 0xC1 {u24 key index, u8 type, u32 value}; ints (0xD1) are stored inline.
-assert byml[:2] == b'YB' and struct.unpack_from('<H', byml, 2)[0] == 7
+# Retail v7 and mod-written v2 use the same little-endian hash nodes and inline integer sizes here.
+# Keep the input's version and every byte outside the two Size fields intact.
+assert byml[:2] == b'YB' and struct.unpack_from('<H', byml, 2)[0] in (2, 7), 'Expected a little-endian v2 or v7 HeapDef'
 key_table, _, root_node = struct.unpack_from('<III', byml, 4)
 def string_table(off):
     n = struct.unpack_from('<I', byml, off)[0] >> 8
