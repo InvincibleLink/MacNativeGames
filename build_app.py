@@ -47,7 +47,7 @@ For iPhone/iPad: Xcode 26+ with iOS/Metal toolchains, plus xcodegen, CMake and N
 Optional: Xcode's Metal toolchain (xcodebuild -downloadComponent MetalToolchain) compiles the startup shaders into the
 app, so moving or rebuilding it does not repeat that work at launch.
 """
-import argparse, concurrent.futures, glob, hashlib, json, os, platform, plistlib, shutil, struct, subprocess, sys, threading, time
+import argparse, concurrent.futures, glob, hashlib, json, os, platform, plistlib, re, shutil, struct, subprocess, sys, threading, time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent
@@ -507,7 +507,10 @@ def identify_botw_update(tree, update, keys, logs):
     staging = tree / 'extracted/update-detection-botw'
     if staging.exists(): shutil.rmtree(staging)
     run([tree / '.venv/bin/python', tree.parent / 'botw/scripts/extract_exefs.py', update, '--keys', keys,
-         '--output', staging / 'exefs'], logs / 'identify-update-botw.log', cwd=tree)
+         '--output', staging / 'exefs',
+         *[x for version in ('botw160', 'botw190') for x in
+           ('--expected', tree.parent / 'botw/assets' / f'expected-v{VERSIONS[version]["display_version"]}.json')]],
+        logs / 'identify-update-botw.log', cwd=tree)
     version = next((version for version in ('botw160', 'botw190')
                     if exefs_matches(staging / 'exefs', VERSIONS[version]['exefs_sha256'], VERSIONS[version]['title_id'])), None)
     if version is None:
@@ -534,7 +537,10 @@ def identify_botw_card(tree, game, keys, logs):
     staging = tree / 'extracted/update-detection-botw'
     if staging.exists(): shutil.rmtree(staging)
     run([tree / '.venv/bin/python', tree.parent / 'botw/scripts/extract_exefs.py', game, '--keys', keys,
-         '--output', staging / 'exefs'], logs / 'identify-card-botw.log', cwd=tree)
+         '--output', staging / 'exefs',
+         *[x for version in ('botw160', 'botw190') for x in
+           ('--expected', tree.parent / 'botw/assets' / f'expected-v{VERSIONS[version]["display_version"]}.json')]],
+        logs / 'identify-card-botw.log', cwd=tree)
     version = next((version for version in ('botw160', 'botw190')
                     if exefs_matches(staging / 'exefs', VERSIONS[version]['exefs_sha256'], VERSIONS[version]['title_id'])), None)
     if version is None:
@@ -1847,9 +1853,39 @@ def write_main_build_id(nso, target):
     target.write_text(build_id.hex().upper() + '\n')
 
 
-def step_app(tree, out, logs, *, version="v0", game='totk', game_data='app', game_data_folder=None, native_4k=False, native_5k=None):
+def mod_variant_name(value):
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,47}', value):
+        raise argparse.ArgumentTypeError('use 1-48 letters, digits, underscores or hyphens for the mod variant')
+    return value
+
+
+def bundle_mod(tree, app, mod, version, logs):
+    """A variant carries its own checked RomFS mod, sealed with the app rather than installed over another variant."""
+    source = mod / 'romfs'
+    if not source.is_dir():
+        return
+    folder = app / f'Contents/Resources/totk/mods/{version}'
+    copy_tree(source, folder)
+    run([tree / '.venv/bin/python', tree / 'scripts/make_mod_manifest.py', folder, '--app', app, '--version', version,
+         '--romfs-data', tree / f'extracted/{version}/romfs'],
+        logs / f'bundled-mod-{version}.log', cwd=tree)
+    if not (folder / 'manifest.tsv').is_file():
+        raise BuildError(f'{mod}: the bundled mod produced no manifest')
+    report = tree / f'extracted/{version}/mod-exefs.json'
+    if report.is_file():
+        clone(report, app / 'Contents/Resources/totk/build/mod-exefs.json')
+
+
+def step_app(tree, out, logs, *, version="v0", game='totk', game_data='app', game_data_folder=None,
+             native_4k=False, native_5k=None, mod=None, variant=None):
     expected = VERSIONS[version]
     app_name, bundle_id, executable = APPS[game]
+    if variant:
+        mod_variant_name(variant)
+        if mod is None:
+            raise BuildError('a mod variant needs --mod')
+        app_name += f' - {variant}'
+        bundle_id += f'.mod.{variant.lower()}'
     tmp = out.with_name(out.name + '.partial')
     if tmp.exists():
         remove_tree(tmp)
@@ -1871,7 +1907,7 @@ def step_app(tree, out, logs, *, version="v0", game='totk', game_data='app', gam
         (res / f'extracted/{version}/native-4k').write_text('3840x2160\n')   # game_patches_botw.c native_4k_app
     if botw_5k:
         (res / f'extracted/{version}/native-5k').write_text('5120x2880\n')
-    place_seed(tree, tmp, res, version, logs, game=game, bundle_id=bundle_id)
+    place_seed(tree, tmp, res, version, logs, game=game, bundle_id=APPS[game][1])
     # after the checks above: signing it is slow
     place_game_data(tree, res, version)
     place_runtime(tree, tmp, version, logs, game=game)
@@ -1881,7 +1917,7 @@ def step_app(tree, out, logs, *, version="v0", game='totk', game_data='app', gam
         say(f'4/4 app: the game data goes to {folder}, not into the app (put there once; later builds reuse it)')
         place_library_image(tree, game, version, game_data_folder)
     else:
-        place_data_bundle(data_bundle(tree, version, logs, bundle_id=bundle_id), tmp, res, version)
+        place_data_bundle(data_bundle(tree, version, logs, bundle_id=APPS[game][1]), tmp, res, version)
     info = dict(CFBundleDevelopmentRegion='en', CFBundleExecutable=executable, CFBundleIdentifier=bundle_id, CFBundleName=app_name,
                 CFBundleDisplayName=app_name, CFBundlePackageType='APPL', CFBundleShortVersionString=expected['display_version'],
                 CFBundleVersion=str(expected['version'] + 1), LSMinimumSystemVersion='26.0', NSHighResolutionCapable=True,
@@ -1893,14 +1929,18 @@ def step_app(tree, out, logs, *, version="v0", game='totk', game_data='app', gam
         clone(icon, tmp / 'Contents/Resources/AppIcon.icns')
         info['CFBundleIconFile'] = 'AppIcon'
     info['MNGContributionFolder'] = str(contrib_folder())   # app/launcher.m contrib_file: where players find it
-    if game_data == 'library' and game_data_folder:
-        info['MNGGameDataFolder'] = str(game_data_folder)   # app/launcher.m: where the image is, before the data folder's GameData
+    if game_data == 'library' and (game_data_folder or variant):
+        # A variant has its own profile folder, but shares the game's unmodified library image.
+        info['MNGGameDataFolder'] = str(folder.parent)   # app/launcher.m: before the data folder's GameData
     commit = source_commit()
     if commit:
         info['MNGSourceCommit'] = commit   # app/launcher.m -> TOTK_SOURCE_COMMIT: the HUD box shows which commit the app is
     record_update_source(info, tree.parent)
     if version in ('v143', 'botw160', 'botw190') and native_5k is not None:
         info['MNGNative5K'] = native_5k   # explicit on/off survives runtime updates; absent means automatic
+    if variant:
+        info['MNGDataFolder'] = f'{APPS[game][2]}-{variant}'
+        bundle_mod(tree, tmp, mod, version, logs)
     import plistlib
     (tmp / 'Contents/Info.plist').write_bytes(plistlib.dumps(info))
     (tmp / 'Contents/PkgInfo').write_bytes(b'APPL????')
@@ -2423,7 +2463,8 @@ def step_code_botw(tree, botw, game, keys, env, logs, *, version='botw160', mod=
         say(f'1/4 code: extracting the {expected["display_version"]} ExeFS from the game file')
         if exefs.exists():
             shutil.rmtree(exefs)
-        run([py, botw / 'scripts/extract_exefs.py', game, '--keys', keys, '--output', exefs], logs / f'extract_exefs-{version}.log', cwd=tree)
+        run([py, botw / 'scripts/extract_exefs.py', game, '--keys', keys, '--output', exefs,
+             '--expected', botw / f'assets/expected-v{expected["display_version"]}.json'], logs / f'extract_exefs-{version}.log', cwd=tree)
     for n, h in want.items():
         if not (exefs / n).is_file():
             raise BuildError(f'ExeFS {n} is missing; not Breath of the Wild {expected["display_version"]}')
@@ -2491,7 +2532,8 @@ def step_data_botw(tree, botw, game, keys, logs, *, version='botw160', update=No
         if folder.exists():
             shutil.rmtree(folder)
         say(f'2/4 data: merging the base RomFS with the {expected["display_version"]} update and verifying all IVFC levels (15 GB, about 5 minutes)')
-        run([py, botw / 'scripts/extract_romfs.py', game, *(['--update', update] if update else []), '--keys', keys, '--hactool', hactool, '--output', folder], logs / 'botw-romfs.log', cwd=tree)
+        run([py, botw / 'scripts/extract_romfs.py', game, *(['--update', update] if update else []), '--keys', keys, '--hactool', hactool, '--output', folder,
+             '--expected', botw / f'assets/expected-v{expected["display_version"]}.json'], logs / 'botw-romfs.log', cwd=tree)
         report = json.loads(index.read_text())
         check(f'{expected["display_version"]} RomFS', report['romfs_sha256'], expected['romfs']['sha256'])
         check(f'{expected["display_version"]} RomFS size', report['romfs_size'], expected['romfs']['size'])
@@ -2605,6 +2647,9 @@ def parse_args(argv):
                     help='a mod folder prepared before the build: its exefs/ IPS / IPS32 / pchtxt patches for the main '
                          'module are merged into the code before it is rewritten (its romfs/ goes in with '
                          '--install-mod-romfs; docs/mods.md)')
+    ap.add_argument('--mod-variant', type=mod_variant_name, metavar='NAME',
+                    help='Mac: bundle this mod into an independently named app with its own saves, settings and cache; '
+                         'requires --mod and replaces the need for --install-mod-romfs (for example Base or Recommended)')
     ap.add_argument('--install-mod-romfs', action='store_true',
                     help='with --mod: at the end of the build, replace <data>/mods/<version> with the mod\'s romfs/ '
                          'and its manifest.tsv, so the app plays with the mod. That folder is the player\'s: what it '
@@ -2665,6 +2710,11 @@ def main(argv):
         raise BuildError('an iPhone / iPad / Vision Pro build loads no player mod folder, so --install-mod-romfs has nothing to fill: '
                          'build the Mac app (leave out --platform ios) to install a mod\'s RomFS')
     code_mod = mod if mod and (mod / 'exefs').is_dir() else None   # a data-only mod has no code to merge
+    if args.mod_variant and (not mod or args.platform != 'macos' or args.install_mod_romfs):
+        raise BuildError('--mod-variant needs --mod and a Mac build; leave out --install-mod-romfs because each variant '
+                         'carries its own mod inside the app')
+    if args.mod_variant and not args.out:
+        out = game.parent / f'{APP_NAME} - {args.mod_variant}.app'
     dlcs = list(dict.fromkeys(d.expanduser().resolve() for d in args.dlc or []))
     for dlc in dlcs:
         if not dlc.is_file() or input_kind(dlc) != 'nsp':
@@ -2693,6 +2743,8 @@ def main(argv):
     # The game decides the platforms, the work folder and the disk space needed, so it is identified before those checks.
     tree = prepare_work(work, py, logs)
     which = identify_game(tree, game, keys, logs)
+    if args.mod_variant and which != 'totk':
+        raise BuildError('--mod-variant is currently supported only for Tears of the Kingdom')
     if args.native_5k and which not in ('totk', 'botw'):
         raise BuildError('--native-5k is only available for Tears of the Kingdom 1.4.3 and Breath of the Wild on Mac')
     if kind == 'nsp' and which != 'botw' and not fonts_given:   # only Breath of the Wild's fonts passed the check above
@@ -2870,7 +2922,7 @@ def main(argv):
                 say(f'   the Mac reminder for iPhone / iPad shader contributions was not installed: {e}')
     else:
         step_app(tree, out, logs, version=version, game_data=args.mac_game_data, game_data_folder=game_data_folder,
-                 native_5k=False if args.native_4k is False else args.native_5k)
+                 native_5k=False if args.native_4k is False else args.native_5k, mod=mod, variant=args.mod_variant)
     # Refresh an existing app's version, executable and signing identity before
     # the next Finder launch; the desktop alias keeps pointing to this bundle.
     if args.platform=='macos': run([LSREGISTER, '-f', out], logs / 'register-app.log')
@@ -2885,7 +2937,7 @@ def main(argv):
         step_warm_metal(tree, out, logs)
         if mod and args.install_mod_romfs:
             install_mod_romfs(mod, tree, version, out, py, logs)   # --install-mod-romfs: <data>/mods/<version> + its manifest
-        elif mod:
+        elif mod and not args.mod_variant:
             say_mod_copy_steps(mod, tree, version, out)            # the folder is the player's: only say how to fill it
     elif mod:
         say('4/4 app: an iPhone / iPad / Vision Pro build loads no player mod folder, so --mod merged its code patches only')

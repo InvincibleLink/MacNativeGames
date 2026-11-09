@@ -24,7 +24,9 @@ class ModsFolder(unittest.TestCase):
 
     def test_the_launcher_names_the_same_folders(self):
         launcher = (ROOT/'games/totk/app/launcher.m').read_text()
-        self.assertIn('@"Library/Application Support/MacNativeGames/" GAME_FOLDER', launcher)
+        self.assertIn('if (!dataFolder) dataFolder = @GAME_FOLDER;', launcher)
+        self.assertIn('stringByAppendingPathComponent:@"Library/Application Support/MacNativeGames"', launcher)
+        self.assertIn('stringByAppendingPathComponent:dataFolder]', launcher)
         versions = (ROOT/'games/totk/runtime/game_version.h').read_text()
         for folder in ('"TOTK"', '"BotW"'):
             self.assertIn(folder, versions)

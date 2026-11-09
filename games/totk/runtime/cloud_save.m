@@ -48,9 +48,16 @@ static long long g_start_gen;   // the generation the start compared this device
 
 static NSString *cloud_root(void) {
     const char *e = getenv("TOTK_CLOUD_SAVE_DIR");
-    if (e) return *e && strcmp(e, "0") ? @(e) : nil;
     const char *chosen = getenv("TOTK_CLOUD_SAVE_FOLDER");
-    return chosen && *chosen ? [@(chosen) stringByAppendingPathComponent:@GAME_NAME] : nil;
+    NSString *root = e ? (*e && strcmp(e, "0") ? @(e) : nil) :
+                     (chosen && *chosen ? [@(chosen) stringByAppendingPathComponent:@GAME_NAME] : nil);
+    const char *namespace = getenv("TOTK_SAVE_NAMESPACE");
+    if (root && namespace && *namespace) {
+        NSString *name = @(namespace);
+        if (![name.lastPathComponent isEqualToString:name] || [name isEqualToString:@"."] || [name isEqualToString:@".."]) return nil;
+        root = [[root stringByAppendingPathComponent:@"Variants"] stringByAppendingPathComponent:name];
+    }
+    return root;
 }
 
 /* The files of a save folder, sorted, without Finder / iCloud bookkeeping and sync.plist. */

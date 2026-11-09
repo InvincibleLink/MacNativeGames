@@ -111,6 +111,7 @@ class Updates(unittest.TestCase):
         tree = self.root/'tree'; tree.mkdir()
         (tree/'scripts').symlink_to(SCRIPTS, target_is_directory=True)
         (self.root/'botw').mkdir(); (self.root/'botw/scripts').symlink_to(SCRIPTS.parents[1]/'botw/scripts', target_is_directory=True)
+        (self.root/'botw/assets').symlink_to(SCRIPTS.parents[1]/'botw/assets', target_is_directory=True)
         fake_venv(tree)
         botw = self.root/'botw-update.nsp'
         botw.write_bytes(partition([('program.nca', update_nca(title=BOTW_TITLE)), ('common.tik', ticket())]))

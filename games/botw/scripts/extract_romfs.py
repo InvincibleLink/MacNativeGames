@@ -2,7 +2,8 @@
 """Breath of the Wild: merge the base game's RomFS and an update's BKTR patch into a RomFS image.
 
 Use --update for a separate update NSP. Without it, the game file must hold the base game, the update and DLC together (an XCI made that way): the base Program NCA is the
-one without a BKTR section, the update's is the one with it, both with the game's title ID. The pinned hactool reads the
+one without a BKTR section, the update's is the one with it, both with the game's title ID. If several updates are
+present, --expected selects one by verified ExeFS hashes, using the same selection as extract_exefs.py. The pinned hactool reads the
 base NCA in place (its bounded base-file hook), so only the update NCA is copied. Keys stay in memory or in private
 temporary files; nothing prints them. All six IVFC levels of the result are verified and its files indexed.
 usage: extract_romfs.py <game file> [--update <update NSP>] --keys <prod.keys> --hactool <pinned hactool> --output <new folder>
@@ -21,14 +22,17 @@ from pathlib import Path
 TOTK_SCRIPTS = next(p for p in (Path(__file__).resolve().parents[2] / 'totk/scripts', Path(__file__).resolve().parents[2] / 'scripts')
                     if (p / 'extract_exefs.py').exists())
 sys.path.insert(0, str(TOTK_SCRIPTS))
+sys.path.insert(1, str(Path(__file__).resolve().parent))
 from extract_exefs import common_tickets, load_keys, container_entries, nca_inventory, record_offset, require  # noqa: E402
 from extract_romfs import index_romfs  # noqa: E402
 from extract_update_romfs import copy_range, hactool_prod_keys  # noqa: E402
 
+from botw_program import update_program  # noqa: E402
+
 TITLE = '01007EF00011E000'
 
 
-def programs(game, keys, update_file=None):
+def programs(game, keys, update_file=None, expected=None):
     inputs, tickets = [], {}
     for source in dict.fromkeys((game, update_file or game)):
         with source.open('rb') as f:
@@ -41,6 +45,10 @@ def programs(game, keys, update_file=None):
     bktr = lambda h: [i for i in range(4) if h[0x400 + i * 512 + 4] == 4]
     base = [(s, r, h) for s, r, h in inputs if s == game and not bktr(h)]
     update = [(s, r, h) for s, r, h in inputs if s == (update_file or game) and bktr(h)]
+    if len(update) > 1:
+        with (update_file or game).open('rb') as f:
+            record, header = update_program([(r, h) for _, r, h in update], f, keys, tickets, expected)
+        update = [(update_file or game, record, header)]
     require(len(base) == 1 and len(update) == 1, f'Expected one base and one update Program NCA of {TITLE}')
     require(len(bktr(update[0][2])) == 1, 'Expected one BKTR section')
     for _, _, h in base + update:
@@ -55,9 +63,11 @@ def main():
     ap.add_argument('--keys', required=True, type=Path)
     ap.add_argument('--hactool', required=True, type=Path)
     ap.add_argument('--output', required=True, type=Path)
+    ap.add_argument('--expected', type=Path, help='version manifest selecting one update when the card contains several')
     a = ap.parse_args()
+    expected = json.loads(a.expected.read_text()) if a.expected else None
     require(not a.output.exists(), 'Output exists')
-    base, update, section, tickets = programs(a.game, load_keys(a.keys), a.update)
+    base, update, section, tickets = programs(a.game, load_keys(a.keys), a.update, expected)
     a.output.parent.mkdir(parents=True, exist_ok=True)
     require(shutil.disk_usage(a.output.parent).free > update['size'] + 16 * (1 << 30), 'Need about 17 GiB free')
     with tempfile.TemporaryDirectory(prefix='update-merge-', dir=a.output.parent) as tmp:

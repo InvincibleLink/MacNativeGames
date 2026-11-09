@@ -216,6 +216,13 @@ class GameSelectionTests(unittest.TestCase):
             (mod / half).mkdir(parents=True, exist_ok=True)
         return mod
 
+    def test_botw_mod_variant_is_rejected_instead_of_silently_ignored(self):
+        mod = self.mod_folder('romfs')
+        error, started = run_main(self, self.root, self.card_image(), extra=('--mod', mod, '--mod-variant', 'Base'))
+        self.assertIsInstance(error, build_app.BuildError)
+        self.assertIn('only for Tears of the Kingdom', str(error))
+        started['step_code_botw'].assert_not_called()
+
     def test_botw190_takes_a_mod_with_code_patches(self):
         base, update = package(self.root, 'botw.nsp', BOTW_BASE), package(self.root, 'botw-u.nsp', BOTW_UPDATE)
         mod = self.mod_folder('exefs', 'romfs')

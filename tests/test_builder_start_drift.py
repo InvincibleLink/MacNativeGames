@@ -77,9 +77,11 @@ class Drift(unittest.TestCase):
         for game_id, spec in GAMES.items():
             name, bundle, folder = apps[game_id]
             self.assertEqual((spec.app_name, spec.bundle_id, spec.data_folder), (name, bundle, folder))
-        self.assertTrue(re.search(r'"Library/Application Support/MacNativeGames/" GAME_FOLDER',
-                                  source(REPO / 'games/totk/app/launcher.m')))
-        self.assertIn('stringByAppendingPathComponent:@"picture-mode.txt"', source(REPO / 'games/totk/app/launcher.m'))
+        launcher = source(REPO / 'games/totk/app/launcher.m')
+        self.assertIn('if (!dataFolder) dataFolder = @GAME_FOLDER;', launcher)
+        self.assertIn('stringByAppendingPathComponent:@"Library/Application Support/MacNativeGames"', launcher)
+        self.assertIn('stringByAppendingPathComponent:dataFolder]', launcher)
+        self.assertIn('stringByAppendingPathComponent:@"picture-mode.txt"', launcher)
 
 
 if __name__ == '__main__':
