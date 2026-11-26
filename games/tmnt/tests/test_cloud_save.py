@@ -10,6 +10,9 @@ shared = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(shared)
 
 class TMNTCloudSave(shared.CloudSave):
+    def test_mod_variants_sync_separately_from_each_other_and_original(self):
+        self.skipTest('TMNT has no Zelda mod-variant save namespaces')
+
     @classmethod
     def setUpClass(cls):
         cls.temp = tempfile.TemporaryDirectory()
