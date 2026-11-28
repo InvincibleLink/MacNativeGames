@@ -28,6 +28,9 @@ int main(void) {
     program.events=fast; program.owned_axes=0;
     assert(macro_engine_start(&e,&program)); macro_engine_read(&e,0,0,(MacroInput){0},0,0);
     macro_engine_read(&e,10,3,(MacroInput){0},0,0); assert(e.status==MACRO_FAILED);
+    MacroEvent late[]={{.at=2,.down=1}};MacroProgram lateProgram=program;lateProgram.events=late;lateProgram.count=1;
+    assert(macro_engine_start(&e,&lateProgram));macro_engine_read(&e,0,0,(MacroInput){0},0,0);
+    out=macro_engine_read(&e,10,5,(MacroInput){0},0,0);assert(e.status==MACRO_FAILED&&!out.buttons); /* do not hide the final press in completion */
     program.policy=MACRO_INTERRUPT; assert(macro_engine_start(&e,&program));
     macro_engine_read(&e,0,0,(MacroInput){0},0,0);
     out=macro_engine_read(&e,10,1,live,0,0); assert(e.status==MACRO_CANCELLED&&out.buttons==3);
@@ -39,6 +42,13 @@ int main(void) {
     out=macro_engine_read(&e,60000000,7,live,1,1); assert(out.buttons==2);
     assert(macro_engine_start(&e,&program)); macro_engine_read(&e,0,0,live,0,0);
     macro_engine_read(&e,101000000,1,live,0,0); assert(e.status==MACRO_FAILED);
+    condition[0].on_timeout=1;assert(macro_engine_start(&e,&program));macro_engine_read(&e,0,0,live,0,0);
+    out=macro_engine_read(&e,101000000,1,live,0,0);assert(e.status==MACRO_RUNNING&&e.condition_fallbacks==1&&out.buttons==3);
+    condition[0].on_timeout=0;
+    MacroEvent branch[]={{.at=0,.condition=1,.expected=1,.timeout_ms=100,.skip_if_false=1},{.at=1,.down=1},{.at=2,.up=1}};
+    MacroProgram branchProgram=program;branchProgram.events=branch;branchProgram.count=3;
+    assert(macro_engine_start(&e,&branchProgram));out=macro_engine_read(&e,0,0,live,1,0);assert(e.cursor==2&&out.buttons==2);
+    out=macro_engine_read(&e,10000000,2,live,1,0);assert(e.status==MACRO_RUNNING&&out.buttons==2);
     program.clock=MACRO_MICROSECONDS; program.duration=40000; condition[1].at=20000;
     assert(macro_engine_start(&e,&program));
     macro_engine_read(&e,0,0,live,1,1); out=macro_engine_read(&e,25000000,1,live,1,1); assert(out.buttons==2);

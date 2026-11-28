@@ -87,7 +87,7 @@ MacroInput macro_engine_read(MacroEngine *e, uint64_t ns, uint64_t epoch, MacroI
             if (e->waiting) { e->origin += now - e->wait_at; elapsed = now - e->origin; e->waiting = 0; }
         }
         /* Never collapse distinct edges into one read when a hitch skips their interval. */
-        if (e->cursor + 1 < e->program.count && e->program.events[e->cursor + 1].at <= elapsed) {
+        if (elapsed >= e->program.duration || (e->cursor + 1 < e->program.count && e->program.events[e->cursor + 1].at <= elapsed)) {
             finish(e, MACRO_FAILED, "input interval was not sampled"); return live;
         }
         e->output.buttons = (e->output.buttons | event->down) & ~event->up;

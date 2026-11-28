@@ -630,6 +630,8 @@ void mng_macros_create_ui(MNGMacroSession *session,void *host,void(*pointer_chan
 }
 void mng_macros_open_editor(void){[macroUI openEditor];}
 BOOL mng_macros_ui_command(NSString *command) {
+    if([command hasPrefix:@"snapshot "]){NSString *directory=[command substringFromIndex:9];[NSFileManager.defaultManager createDirectoryAtPath:directory withIntermediateDirectories:YES attributes:nil error:nil];
+        for(NSView *view in macroUI.editor.superview?@[macroUI.bar,macroUI.editor]:@[macroUI.bar]){[view layoutSubtreeIfNeeded];[view displayIfNeeded];NSBitmapImageRep *bitmap=[view bitmapImageRepForCachingDisplayInRect:view.bounds];[view cacheDisplayInRect:view.bounds toBitmapImageRep:bitmap];NSString *path=[directory stringByAppendingPathComponent:view==macroUI.bar?@"palette.png":@"editor.png"];BOOL ok=[[bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:path atomically:YES];fprintf(stderr,"[macros-ui] %s %s\n",path.UTF8String,ok?"written":"FAILED");}return YES;}
     if([command isEqual:@"suspend"]){macroUI.armedUntil=0;macroUI.paletteHeld=NO;macroUI.holdingRun=NO;[macroUI.consumed removeAllIndexes];[macroUI refreshPointer];return YES;}
     if([command isEqual:@"focus"]){[macroUI refreshPointer];return YES;}
     if([command isEqual:@"show"]){[macroUI openEditor];return YES;}
