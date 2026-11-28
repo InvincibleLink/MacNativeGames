@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include "macro_presets.inc"
+static const NSUInteger macroJSONLimit=64*1024*1024;
 
 @implementation MNGMacroCompiled
 - (void)dealloc { free(_events); }
@@ -20,16 +21,19 @@ static BOOL validNames(id names) {
 }
 static BOOL strings(id value,NSUInteger maximum){if(!array(value)||[value count]>maximum)return NO;for(id s in value)if(![s isKindOfClass:NSString.class]||[s length]>=4096)return NO;return YES;}
 static BOOL validPreferences(NSDictionary *p){
-    if(p[@"selected"]&&![p[@"selected"] isKindOfClass:NSString.class])return NO;
+    for(NSString *key in @[@"selected",@"startupDefault"])if(p[key]&&![p[key] isKindOfClass:NSString.class])return NO;
+    if(p[@"pinned"]&&!strings(p[@"pinned"],3))return NO;
     for(NSString *key in @[@"size",@"speedIndex"])if(p[key]&&!integer(p[key],[key isEqual:@"size"]?2:3))return NO;
     for(NSString *key in @[@"x",@"y",@"opacity"]){id value=p[key];if(value&&(![value isKindOfClass:NSNumber.class]||!isfinite([value doubleValue])||[value doubleValue]<0||[value doubleValue]>1))return NO;}
-    for(NSString *key in @[@"collapsed",@"recentEnabled",@"disableGyro"])if(p[key]&&!integer(p[key],1))return NO;
+    for(NSString *key in @[@"collapsed",@"recentEnabled",@"disableGyro",@"holdToRun"])if(p[key]&&!integer(p[key],1))return NO;
     if(p[@"padTrigger"]&&!validNames(p[@"padTrigger"]))return NO;
     if(p[@"padBindings"]){if(!dictionary(p[@"padBindings"]))return NO;for(id key in p[@"padBindings"])if(![@[@"palette",@"run",@"stop",@"record",@"previous",@"next"] containsObject:key]||!validNames(p[@"padBindings"][key]))return NO;}
     if(p[@"hiddenBuiltins"]&&!strings(p[@"hiddenBuiltins"],1024))return NO;
     id bindings=p[@"bindings"];if(bindings){if(!dictionary(bindings))return NO;for(id key in bindings){id b=bindings[key];if(![@[@"palette",@"run",@"stop",@"record",@"previous",@"next"] containsObject:key]||!dictionary(b)||!integer(b[@"code"],65535)||!integer(b[@"flags"],UINT32_MAX))return NO;}}
+    bindings=p[@"variantBindings"];if(bindings){if(!dictionary(bindings)||[bindings count]>1024)return NO;for(id key in bindings){id b=bindings[key];if(!string(key)||!dictionary(b)||!integer(b[@"code"],65535)||!integer(b[@"flags"],UINT32_MAX))return NO;}}
     return YES;
 }
+static BOOL uniqueVariants(NSArray *items){NSMutableSet *seen=[NSMutableSet set];for(NSDictionary *item in items){NSString *identity=item[@"variant"][@"id"];if([seen containsObject:identity])return NO;[seen addObject:identity];}return YES;}
 @implementation MNGMacroStore
 + (NSArray<NSString *> *)buttonNames { return @[@"A",@"B",@"X",@"Y",@"L3",@"R3",@"L",@"R",@"ZL",@"ZR",@"PLUS",@"MINUS",@"LEFT",@"UP",@"RIGHT",@"DOWN"]; }
 + (uint64_t)buttonMask:(NSArray *)names {
@@ -68,8 +72,10 @@ static BOOL validPreferences(NSDictionary *p){
     NSArray *policies=@[@"merge",@"takeover",@"interrupt"];
     NSUInteger policy=[policies indexOfObject:input[@"policy"]?:@""];
     if(!failure&&policy==NSNotFound)failure=@"Unknown input policy";
-    uint8_t ownedAxes=0;
+    uint8_t ownedAxes=0,passAxes=0;
     if(!failure)for(id a in input[@"ownedAxes"]){if(!integer(a,3)){failure=@"Invalid stick axis";break;}ownedAxes|=1u<<[a unsignedIntValue];}
+    if(!failure&&input[@"passthroughAxes"]){if(!array(input[@"passthroughAxes"]))failure=@"Invalid manual stick channels";else for(id a in input[@"passthroughAxes"]){if(!integer(a,3)){failure=@"Invalid manual stick channel";break;}passAxes|=1u<<[a unsignedIntValue];}}
+    ownedAxes&=~passAxes;
     MNGMacroCompiled *compiled=[MNGMacroCompiled new];
     if(!failure){
         compiled.events=calloc(events.count,sizeof(MacroEvent));
@@ -87,7 +93,7 @@ static BOOL validPreferences(NSDictionary *p){
             for(id key in axes){
                 if(![@[@"0",@"1",@"2",@"3"] containsObject:key]||![axes[key] isKindOfClass:NSNumber.class]||
                    !isfinite([axes[key] doubleValue])||fabs([axes[key] doubleValue])>32767||floor([axes[key] doubleValue])!=[axes[key] doubleValue]){failure=@"Invalid stick value";break;}
-                int j=[key intValue];e->axes_mask|=1u<<j;e->axes[j]=[axes[key] intValue];
+                int j=[key intValue];if(!(passAxes&(1u<<j))){e->axes_mask|=1u<<j;e->axes[j]=[axes[key] intValue];}
             }
         }
         id c=row[@"condition"];
@@ -111,13 +117,15 @@ static BOOL validPreferences(NSDictionary *p){
 - (BOOL)load {
     NSString *path=[self.directory stringByAppendingPathComponent:@"library.json"];
     NSData *data=[NSData dataWithContentsOfFile:path];
+    if(!data&&[NSFileManager.defaultManager fileExistsAtPath:path]){self.readOnly=YES;self.lastError=@"Cannot read saved library; original retained";return NO;}
     NSArray *builtins=[NSJSONSerialization JSONObjectWithData:[@(mng_macro_builtin_json) dataUsingEncoding:NSUTF8StringEncoding] options:NSJSONReadingMutableContainers error:nil];
     if(data){
-        NSError *error=nil;id root=data.length<=8*1024*1024?[NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers error:&error]:nil;
+        NSError *error=nil;id root=data.length<=macroJSONLimit?[NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers error:&error]:nil;
         if(!dictionary(root)||![root[@"schemaVersion"] isEqual:@1]||!array(root[@"items"])||[root[@"items"] count]>1024||!dictionary(root[@"preferences"])||!validPreferences(root[@"preferences"])){
             self.readOnly=YES;self.lastError=error.localizedDescription?:@"Invalid saved library; original file retained";return NO;
         }
         for(id item in root[@"items"]){NSString *why=nil;if(![self compile:item error:&why]){self.readOnly=YES;self.lastError=why;return NO;}}
+        if(!uniqueVariants(root[@"items"])){self.readOnly=YES;self.lastError=@"Duplicate configuration identities; original retained";return NO;}
         self.items=root[@"items"];self.preferences=root[@"preferences"];
         for(NSDictionary *builtin in builtins){NSString *identity=builtin[@"variant"][@"id"];if([self.preferences[@"hiddenBuiltins"] containsObject:identity])continue;
             NSUInteger index=[self.items indexOfObjectPassingTest:^BOOL(NSDictionary *item,NSUInteger i,BOOL *stop){(void)i;(void)stop;return [item[@"variant"][@"id"] isEqual:identity];}];
@@ -138,7 +146,9 @@ static BOOL validPreferences(NSDictionary *p){
 - (BOOL)save {
     if(self.readOnly){self.lastError=@"Saved library could not be read. Original retained; repair or move library.json before relaunching.";return NO;}
     for(NSDictionary *item in self.items){NSString *error=nil;if(![self compile:item error:&error]){self.lastError=error;return NO;}}
+    if(!uniqueVariants(self.items)){self.lastError=@"Duplicate configuration identity";return NO;}
     NSData *data=[NSJSONSerialization dataWithJSONObject:@{@"schemaVersion":@1,@"items":self.items,@"preferences":self.preferences} options:NSJSONWritingPrettyPrinted|NSJSONWritingSortedKeys error:nil];
+    if(data.length>macroJSONLimit){self.lastError=@"Library exceeds 64 MiB; export or trim configurations before saving";return NO;}
     return [self write:data path:[self.directory stringByAppendingPathComponent:@"library.json"]];
 }
 - (BOOL)checkpoint:(NSMutableDictionary *)item {
@@ -153,7 +163,7 @@ static BOOL validPreferences(NSDictionary *p){
     return [NSJSONSerialization dataWithJSONObject:items options:NSJSONWritingPrettyPrinted|NSJSONWritingSortedKeys error:nil];
 }
 - (BOOL)importData:(NSData *)data {
-    if(data.length>8*1024*1024){self.lastError=@"Import exceeds 8 MiB";return NO;}
+    if(!data||data.length>macroJSONLimit){self.lastError=@"Cannot read import or file exceeds 64 MiB";return NO;}
     NSError *error=nil;id root=[NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers error:&error];
     NSArray *items=array(root)?root:dictionary(root)?@[root]:nil;
     if(!items.count||items.count>256){self.lastError=error.localizedDescription?:@"Invalid import";return NO;}

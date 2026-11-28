@@ -33,6 +33,7 @@ typedef struct {
     uint64_t origin, start_ns, last_epoch, wait_at, wait_ns, next_cycle;
     size_t cursor;
     uint32_t cycle;
+    uint32_t condition_fallbacks;
     int status, started, waiting, between;
     const char *reason;
 } MacroEngine;

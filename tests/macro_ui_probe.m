@@ -32,7 +32,17 @@ int main(int argc,char **argv){@autoreleasepool{
     }
     [macroUI closeEditor];macroUI.selected=0;[macroUI run:nil];
     for(int i=0;i<10;i++){fakeNS+=33333333;runtime_macros_frame(fakeNS);uint64_t b=2;int32_t x=0,y=0,rx=0,ry=0;runtime_macros_input(&b,&x,&y,&rx,&ry);assert(b&2);if(i==0)assert(b&1);}
+    assert([macroUI.session run:macroUI.selectedItem]);
+    uint64_t replacementButtons=2;int32_t replacementAxes[4]={0};
+    fakeNS+=33333333;runtime_macros_frame(fakeNS);runtime_macros_input(&replacementButtons,&replacementAxes[0],&replacementAxes[1],&replacementAxes[2],&replacementAxes[3]);assert(replacementButtons==2);
+    runtime_macros_input(&replacementButtons,&replacementAxes[0],&replacementAxes[1],&replacementAxes[2],&replacementAxes[3]);assert(replacementButtons==2);
+    fakeNS+=33333333;runtime_macros_frame(fakeNS);runtime_macros_input(&replacementButtons,&replacementAxes[0],&replacementAxes[1],&replacementAxes[2],&replacementAxes[3]);assert(replacementButtons==3);
     runtime_macros_suspend("probe focus loss");assert(runtime_macros_speed()==1);
+    runtime_macros_context(1,1);assert(![macroUI.session run:macroUI.selectedItem]);assert(![macroUI.session beginRecording:1]);runtime_macros_context(1,0);
+    macroUI.session.store.preferences[@"holdToRun"]=@YES;
+    NSEvent *down=[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:w.windowNumber context:nil characters:@"" charactersIgnoringModifiers:@"" isARepeat:NO keyCode:100];
+    NSEvent *up=[NSEvent keyEventWithType:NSEventTypeKeyUp location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:w.windowNumber context:nil characters:@"" charactersIgnoringModifiers:@"" isARepeat:NO keyCode:100];
+    assert(![macroUI event:down]);assert([macroUI.session.statistics[@"status"] intValue]==MACRO_RUNNING);assert(![macroUI event:up]);assert([macroUI.session.statistics[@"status"] intValue]==MACRO_CANCELLED);
     uint64_t b=2;int32_t x=0,y=0,rx=0,ry=0;runtime_macros_input(&b,&x,&y,&rx,&ry);assert(b==2);
     assert([macroUI.session beginRecording:0.25]);
     for(int i=0;i<20;i++){fakeNS+=33333333;runtime_macros_frame(fakeNS);b=i<10?1:0;runtime_macros_input(&b,&x,&y,&rx,&ry);}

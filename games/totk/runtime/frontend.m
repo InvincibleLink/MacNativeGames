@@ -385,7 +385,7 @@ static int front_modifier_down(NSEvent *e){
 -(void)flagsChanged:(NSEvent *)e{
  /* Command takes over from window input; do not leave movement or modifiers held. */
  if(e.modifierFlags&NSEventModifierFlagCommand){runtime_input_clear_window();return;}
- int down=front_modifier_down(e);if(down>=0&&(!(settingsOpen||textEntryOpen)||!down))runtime_input_key(e.keyCode,down);
+ int down=front_modifier_down(e);if(down>=0&&(!(settingsOpen||textEntryOpen||(runtime_macros_pointer&&runtime_macros_pointer()))||!down))runtime_input_key(e.keyCode,down);
 }
 /* The game has no mouse controls. In native full screen, keep the pointer out of the picture while idle, but show it again
    as soon as it moves; restore it when the window loses focus or leaves full screen. */
@@ -651,8 +651,8 @@ void runtime_front_resize_aspect(double ratio){
 @interface TOTKWindowDelegate:NSObject<NSWindowDelegate>
 @end
 @implementation TOTKWindowDelegate
--(void)windowDidBecomeKey:(NSNotification *)n{(void)n;front_playtime_tick(NO);atomic_store(&focused,1);runtime_gamepad_focus(1);if(runtime_macros_command)runtime_macros_command("macro focus");if(window.styleMask&NSWindowStyleMaskFullScreen)[(TOTKInputView *)window.contentView setCursorAutoHideEnabled:YES];runtime_oe_push_message(15);front_mouse_update();fprintf(stderr,"[totk] window gained focus\n");front_sr_window();}
--(void)windowDidResignKey:(NSNotification *)n{(void)n;if(runtime_macros_suspend)runtime_macros_suspend("focus lost");front_playtime_tick(YES);atomic_store(&focused,0);[(TOTKInputView *)window.contentView setCursorAutoHideEnabled:NO];front_mouse_update();runtime_gamepad_focus(0);runtime_input_clear_window();runtime_oe_push_message(15);fprintf(stderr,"[totk] window lost focus\n");front_sr_window();}
+-(void)windowDidBecomeKey:(NSNotification *)n{(void)n;if(runtime_macros_context)runtime_macros_context(4,0);front_playtime_tick(NO);atomic_store(&focused,1);runtime_gamepad_focus(1);if(runtime_macros_command)runtime_macros_command("macro focus");if(window.styleMask&NSWindowStyleMaskFullScreen)[(TOTKInputView *)window.contentView setCursorAutoHideEnabled:YES];runtime_oe_push_message(15);front_mouse_update();fprintf(stderr,"[totk] window gained focus\n");front_sr_window();}
+-(void)windowDidResignKey:(NSNotification *)n{(void)n;if(runtime_macros_context)runtime_macros_context(4,1);if(runtime_macros_suspend)runtime_macros_suspend("focus lost");front_playtime_tick(YES);atomic_store(&focused,0);[(TOTKInputView *)window.contentView setCursorAutoHideEnabled:NO];front_mouse_update();runtime_gamepad_focus(0);runtime_input_clear_window();runtime_oe_push_message(15);fprintf(stderr,"[totk] window lost focus\n");front_sr_window();}
 /* The process ends with the window. Save writes go straight to the files (runtime/fs_host.c), so a close in the middle of a
    save waits (up to 15 s, the window already gone) until the game has written and committed it (runtime_fs_save_busy). */
 -(void)windowWillClose:(NSNotification *)n{(void)n;front_playtime_tick(YES);front_hdr_parameters_flush();
@@ -934,7 +934,7 @@ int runtime_front_text_input(const RuntimeTextRequest *req,char *out,size_t out_
   __weak TOTKTextBar *weakBar=bar;
   bar.done=^(NSString *text){result=[text copy];[weakBar removeFromSuperview];openBar=nil;
    runtime_gamepad_text_capture(0);[window makeFirstResponder:window.contentView];
-   textEntryOpen=0;front_mouse_update();dispatch_semaphore_signal(sem);};
+   textEntryOpen=0;if(runtime_macros_context)runtime_macros_context(2,0);front_mouse_update();dispatch_semaphore_signal(sem);};
   [cv addSubview:bar];openBar=bar;
   runtime_input_clear();
   if(window.miniaturized)[window deminiaturize:nil];
@@ -942,6 +942,7 @@ int runtime_front_text_input(const RuntimeTextRequest *req,char *out,size_t out_
   [window makeFirstResponder:bar.field];
   runtime_gamepad_text_capture(1);[bar startController];
   if(runtime_macros_suspend)runtime_macros_suspend("text entry");
+  if(runtime_macros_context)runtime_macros_context(2,1);
   textEntryOpen=1;front_mouse_update();   /* the pointer is the player's while typing */
   fprintf(stderr,"[totk] keyboard: text entry bar shown (%s)\n",prompt.UTF8String);
  });

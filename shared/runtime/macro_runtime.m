@@ -8,6 +8,9 @@
 #include <math.h>
 #include "runtime.h"
 #include "game_version.h"
+#include "users.h"
+#include <CommonCrypto/CommonDigest.h>
+extern int runtime_users_active(RuntimeUser *) __attribute__((weak_import));
 #ifdef GAME_BOTW190
 #include "bow_state.h"
 #include <mach/mach.h>
@@ -21,8 +24,13 @@ static MacroRecorder recorder, recentRecorder;
 static _Atomic uint64_t inputEpoch, lastFrameNS, frameInterval;
 static _Atomic uint32_t speedPPM=1000000;
 static _Atomic int attached, pointerActive, bowState=-1, suppressGyro, busy;
+static _Atomic unsigned blockedContexts;
+static _Atomic int holdMode;
 static MNGMacroSession *session;
 static uint64_t consumedTrigger, previousPad;
+/* A replacement must expose a neutral macro contribution for one whole epoch. */
+static int replacementRelease;
+static uint64_t replacementEpoch;
 static _Atomic uint64_t padMasks[6];
 static _Atomic int pendingPad;
 static BOOL trialSaved=YES;
@@ -40,9 +48,11 @@ static NSDictionary *inputObject(MacroInput in) {
         NSArray *actions=@[@"palette",@"run",@"stop",@"record",@"previous",@"next"];
         for(NSUInteger i=0;i<actions.count;i++)atomic_store(&padMasks[i],[MNGMacroStore buttonMask:_store.preferences[@"padBindings"][actions[i]]?:([actions[i] isEqual:@"run"]?_store.preferences[@"padTrigger"]:@[])?:@[]]);
         atomic_store(&suppressGyro,[_store.preferences[@"disableGyro"] boolValue]);
+        atomic_store(&holdMode,[_store.preferences[@"holdToRun"] boolValue]);
     }return self;
 }
 - (BOOL)run:(NSDictionary *)item {
+    if(atomic_load(&blockedContexts)){self.message=@"当前窗口、设置或文字输入正在接管操作，请先返回游戏。";return NO;}
     if(self.recording){self.message=@"请先结束录制";return NO;}
     [self stop:@"replaced"];
     self.enhanced=[item[@"variant"][@"enhanced"] boolValue];
@@ -58,17 +68,21 @@ static NSDictionary *inputObject(MacroInput in) {
     MacroProgram program=compiled.program;
     pthread_mutex_lock(&macroLock);clearRecent();BOOL ok=macro_engine_start(&engine,&program);pthread_mutex_unlock(&macroLock);
     if(!ok){self.message=@"无法启动宏";return NO;}
+    NSData *content=[NSJSONSerialization dataWithJSONObject:snapshot options:NSJSONWritingSortedKeys error:nil];unsigned char digest[CC_SHA256_DIGEST_LENGTH];char hex[65];
+    CC_SHA256(content.bytes,(CC_LONG)content.length,digest);for(int i=0;i<32;i++)snprintf(hex+2*i,3,"%02x",(unsigned)digest[i]);
+    snapshot[@"runId"]=NSUUID.UUID.UUIDString;snapshot[@"contentSHA256"]=@(hex);
     self.runningItem=[MNGMacroStore copyJSON:snapshot];trialSaved=NO;
     atomic_store(&busy,1);
     self.message=reference&&fps&&fabs(fps-reference)>reference*0.15?[NSString stringWithFormat:@"已执行 · 参考 %.0f FPS，当前约 %.0f FPS，允许试错",reference,fps]:@"正在执行";
     return YES;
 }
 - (void)stop:(NSString *)reason {
-    pthread_mutex_lock(&macroLock);if(engine.status==MACRO_RUNNING)macro_engine_stop(&engine,"stopped");recorder.active=0;pthread_mutex_unlock(&macroLock);
+    pthread_mutex_lock(&macroLock);if(engine.status==MACRO_RUNNING){if(engine.started)replacementRelease=1;macro_engine_stop(&engine,"stopped");}recorder.active=0;pthread_mutex_unlock(&macroLock);
     self.message=reason;atomic_store(&speedPPM,1000000);[self poll];
     atomic_store(&busy,self.recording);
 }
 - (BOOL)beginRecording:(double)speed {
+    if(atomic_load(&blockedContexts)){self.message=@"请先关闭设置或文字输入并返回游戏，再录制。";return NO;}
     if(self.recording||speed<0.1||speed>1)return NO;[self stop:@"录制中"];
     pthread_mutex_lock(&macroLock);clearRecent();BOOL ok=macro_record_init(&recorder,MACRO_MAX_EVENTS,0);pthread_mutex_unlock(&macroLock);
     if(ok){self.recording=YES;atomic_store(&busy,1);atomic_store(&speedPPM,(uint32_t)llround(speed*1000000));self.message=speed<1?@"慢录实验中；保存后请常速试跑":@"录制中";}return ok;
@@ -95,7 +109,7 @@ static NSDictionary *inputObject(MacroInput in) {
     return [MNGMacroStore copyJSON:@{@"schemaVersion":@1,@"macroId":identity,@"name":name,@"gameId":@"botw",@"variant":@{
         @"id":NSUUID.UUID.UUIDString,@"revisionId":NSUUID.UUID.UUIDString,@"name":name,@"source":@"recording",
         @"reference":@{@"gameVersions":@[@TOTK_GAME_VERSION],@"scene":@"真人录制",@"tips":@[@"保存了原始记录；慢录归一化结果需常速试跑。"]},
-        @"timeline":@{@"unit":@"microsecond",@"duration":@(lastAt+66668),@"events":events},
+        @"timeline":@{@"unit":@"microsecond",@"referenceFps":@(atomic_load(&frameInterval)?MAX(1,MIN(240,(int)llround(1e9/atomic_load(&frameInterval)))):30),@"duration":@(lastAt+66668),@"events":events},
         @"input":@{@"policy":@"takeover",@"ownedButtons":[MNGMacroStore namesForMask:owned],@"ownedAxes":@[@0,@1,@2,@3]},
         @"repeat":@{@"mode":@"count",@"count":@1,@"gap":@0}}}];
 }
@@ -120,7 +134,7 @@ static NSDictionary *inputObject(MacroInput in) {
     if(item){
         NSString *path=[self.store.directory stringByAppendingPathComponent:[NSString stringWithFormat:@"recordings/%@.json",item[@"macroId"]]];
         [NSFileManager.defaultManager createDirectoryAtPath:path.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
-        NSData *raw=[NSJSONSerialization dataWithJSONObject:@{@"schemaVersion":@1,@"incomplete":@(overflow),@"samples":samples} options:0 error:nil];
+        NSData *raw=[NSJSONSerialization dataWithJSONObject:@{@"schemaVersion":@1,@"gameVersion":@TOTK_GAME_VERSION,@"sourceCommit":@(getenv("TOTK_SOURCE_COMMIT")?:"unknown"),@"incomplete":@(overflow),@"samples":samples} options:0 error:nil];
         NSError *error=nil;if(![raw writeToFile:path options:NSDataWritingAtomic error:&error])self.message=error.localizedDescription;
         else self.message=overflow?@"录制已达容量，保留了不完整草稿":@"录制完成，原始记录已保存";
     }return item;
@@ -135,7 +149,7 @@ static NSDictionary *inputObject(MacroInput in) {
 - (NSDictionary *)statistics {
     pthread_mutex_lock(&macroLock);
     NSDictionary *state=@{@"status":@(engine.status),@"step":@(engine.cursor),@"steps":@(engine.program.count),@"cycle":@(engine.cycle),
-        @"reason":@(engine.reason?:"idle"),@"recordActive":@(recorder.active),@"samples":@(recorder.count),@"output":inputObject(engine.output),@"observedFps":@(atomic_load(&frameInterval)?1e9/atomic_load(&frameInterval):0)};
+        @"reason":@(engine.reason?:"idle"),@"conditionWaiting":@(engine.waiting),@"conditionFallbacks":@(engine.condition_fallbacks),@"recordActive":@(recorder.active),@"samples":@(recorder.count),@"output":inputObject(engine.output),@"observedFps":@(atomic_load(&frameInterval)?1e9/atomic_load(&frameInterval):0)};
     pthread_mutex_unlock(&macroLock);return state;
 }
 - (void)poll {
@@ -149,8 +163,8 @@ static NSDictionary *inputObject(MacroInput in) {
         trial[@"sourceCommit"]=@(getenv("TOTK_SOURCE_COMMIT")?:"unknown");trial[@"date"]=NSDate.date.description;trial[@"result"]=@"unjudged";
         NSString *path=[self.store.directory stringByAppendingPathComponent:[NSString stringWithFormat:@"trials/%@.json",NSUUID.UUID.UUIDString]];
         [NSFileManager.defaultManager createDirectoryAtPath:path.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
-        [[NSJSONSerialization dataWithJSONObject:trial options:NSJSONWritingPrettyPrinted error:nil] writeToFile:path options:NSDataWritingAtomic error:nil];
-        self.message=[stats[@"status"] intValue]==MACRO_COMPLETED?@"执行完成（技巧结果可手动标记）":[NSString stringWithFormat:@"已停止：%@",stats[@"reason"]];
+        NSError *error=nil;BOOL saved=[[NSJSONSerialization dataWithJSONObject:trial options:NSJSONWritingPrettyPrinted error:nil] writeToFile:path options:NSDataWritingAtomic error:&error];
+        self.message=saved?([stats[@"status"] intValue]==MACRO_COMPLETED?@"执行完成（技巧结果可手动标记）":[NSString stringWithFormat:@"已停止：%@",stats[@"reason"]]):[@"试跑已结束，记录未保存：" stringByAppendingString:error.localizedDescription?:@"写入失败"];
     }
 }
 @end
@@ -161,6 +175,8 @@ void runtime_macros_attach(void *host,void(*pointer_changed)(void)) {
     const char *controls=getenv("TOTK_CONTROLS");
     NSString *directory=controls&&*controls?[@(controls).stringByDeletingLastPathComponent stringByAppendingPathComponent:@"macros"]:nil;
     if(!directory)return;
+    RuntimeUser user;
+    if(runtime_users_active&&runtime_users_active(&user)==0)directory=[directory stringByAppendingPathComponent:[NSString stringWithFormat:@"%016llx%016llx",(unsigned long long)user.hi,(unsigned long long)user.lo]];
     session=[[MNGMacroSession alloc] initWithDirectory:directory];atomic_store(&attached,1);
     mng_macros_create_ui(session,host,pointer_changed);
 }
@@ -186,12 +202,18 @@ void runtime_macros_input(uint64_t *buttons,int32_t *lx,int32_t *ly,int32_t *rx,
     pthread_mutex_lock(&macroLock);
     int requested=-1;unsigned most=0;uint64_t trigger=0;
     for(int i=0;i<6;i++){uint64_t mask=atomic_load(&padMasks[i]);unsigned bits=(unsigned)__builtin_popcountll(mask);if(mask&&(live.buttons&mask)==mask&&(previousPad&mask)!=mask&&bits>most){requested=i;most=bits;trigger=mask;}}
+    if(atomic_load(&blockedContexts)&&requested!=2)requested=-1;
     if(requested>=0){atomic_store(&pendingPad,requested+1);consumedTrigger=trigger;if(requested==2){macro_engine_stop(&engine,"controller stop");recorder.active=0;atomic_store(&speedPPM,1000000);}}
+    uint64_t runMask=atomic_load(&padMasks[1]);
+    if(atomic_load(&holdMode)&&runMask&&(previousPad&runMask)==runMask&&(live.buttons&runMask)!=runMask){macro_engine_stop(&engine,"controller hold released");atomic_store(&pendingPad,3);}
     previousPad=live.buttons;if(!(live.buttons&consumedTrigger))consumedTrigger=0;live.buttons&=~consumedTrigger;
     if(recorder.active)macro_record_push(&recorder,ns,epoch,atomic_load(&speedPPM),live);
     else if(recentRecorder.active&&engine.status!=MACRO_RUNNING&&!atomic_load(&pointerActive))macro_record_push(&recentRecorder,ns,epoch,1000000,live);
     int bow=atomic_load(&bowState);uint64_t known=bow>=0?1:0,truth=bow==1?1:0;
-    MacroInput result=macro_engine_read(&engine,ns,epoch,live,known,truth);
+    MacroInput result=live;
+    if(engine.status!=MACRO_RUNNING)replacementRelease=0;
+    else if(replacementRelease==1){replacementRelease=2;replacementEpoch=epoch;}
+    else if(replacementRelease!=2||epoch!=replacementEpoch){replacementRelease=0;result=macro_engine_read(&engine,ns,epoch,live,known,truth);}
     atomic_store(&busy,engine.status==MACRO_RUNNING||recorder.active);
     if(getenv("TOTK_MACRO_TRACE")&&(engine.status==MACRO_RUNNING||recorder.active)){
         static uint64_t last=UINT64_MAX;if(last!=epoch){last=epoch;fprintf(stderr,"[macro-input] ns=%llu epoch=%llu step=%zu buttons=%llx axes=%d,%d,%d,%d\n",(unsigned long long)ns,(unsigned long long)epoch,engine.cursor,(unsigned long long)result.buttons,result.axes[0],result.axes[1],result.axes[2],result.axes[3]);}
@@ -212,3 +234,6 @@ int mng_macros_take_pad_request(void){return atomic_exchange(&pendingPad,0);}
 void mng_macros_update_trigger(uint64_t mask){atomic_store(&padMasks[1],mask);}
 void mng_macros_update_pad(int action,uint64_t mask){if(action>=0&&action<6)atomic_store(&padMasks[action],mask);}
 void mng_macros_suppress_gyro(int value){atomic_store(&suppressGyro,value);}
+void mng_macros_hold_mode(int value){atomic_store(&holdMode,value);}
+int mng_macros_blocked(void){return atomic_load(&blockedContexts)!=0;}
+void runtime_macros_context(unsigned context,int blocked){if(blocked){atomic_fetch_or(&blockedContexts,context);runtime_macros_suspend("input captured");}else atomic_fetch_and(&blockedContexts,~context);}

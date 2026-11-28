@@ -52,6 +52,7 @@
 #pragma once
 extern void runtime_macros_suspend(const char *) __attribute__((weak_import));
 extern int runtime_macros_controller(uint64_t,int32_t,int32_t) __attribute__((weak_import));
+extern void runtime_macros_context(unsigned,int) __attribute__((weak_import));
 #import <QuartzCore/QuartzCore.h>   /* the tabs' sliding block (CAMediaTimingFunction) and the glass's layers */
 #include "../third_party/d2r_gfx/gfx/nvn/totk_shader_contrib.h"   /* the contribution file, TOTK_REPO_URL */
 #include "../third_party/d2r_gfx/gfx/nvn/totk_contrib_upload.h"   /* the shader inbox: the 着色器贡献 page (contrib_tab.h) */
@@ -1352,6 +1353,7 @@ static void settings_show(int open) {   /* main thread */
 #endif
  if(open){g_settings_controller_active=NO;settings_panel_replace();}else [settingsPanel endCapture];
  settingsOpen=open;
+ if(runtime_macros_context)runtime_macros_context(1,open);
  runtime_gamepad_text_capture(open);
  if(open){runtime_input_clear();[settingsPanel center];[settingsPanel refresh];[(TOTKInputView *)window.contentView setCursorAutoHideEnabled:NO];}
  else{[window makeFirstResponder:window.contentView];

@@ -82,6 +82,7 @@ MacroInput macro_engine_read(MacroEngine *e, uint64_t ns, uint64_t epoch, MacroI
                 if (!e->waiting) { e->waiting = 1; e->wait_at = now; e->wait_ns = ns; }
                 if (ns - e->wait_ns < (uint64_t)event->timeout_ms * 1000000) return merge(e, live);
                 if (!event->on_timeout) { finish(e, MACRO_FAILED, available ? "condition timeout" : "condition unknown"); return live; }
+                e->condition_fallbacks++;
             }
             if (e->waiting) { e->origin += now - e->wait_at; elapsed = now - e->origin; e->waiting = 0; }
         }

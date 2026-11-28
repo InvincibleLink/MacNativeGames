@@ -481,7 +481,7 @@ test-audio-effects:
 	"$(AUDIO_TEST_WORK)/mixer-probe" "$(AUDIO_TEST_WORK)/reference.bin"
 
 # ---- Shared macro modules, linked only by the two desktop BotW targets. ----
-MACRO_SOURCES := runtime/macro_engine.c runtime/macro_record.c runtime/macro_store.m runtime/macro_runtime.m runtime/macro_ui.m
+MACRO_SOURCES := runtime/macro_engine.c runtime/macro_record.c runtime/macro_store.m runtime/macro_edit.m runtime/macro_runtime.m runtime/macro_ui.m
 
 # ---- The Legend of Zelda: Breath of the Wild 1.6.0 (botw.md) ----
 # The shared runtime and graphics layer compiled with GAME_BOTW: the graphics objects go to build/gfx-botw, so every TOTK

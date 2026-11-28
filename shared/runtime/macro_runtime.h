@@ -16,4 +16,5 @@ void runtime_macros_input(uint64_t *buttons,int32_t *lx,int32_t *ly,int32_t *rx,
 void runtime_macros_bow(int state) MNG_MACRO_OPTIONAL;
 int runtime_macros_command(const char *line) MNG_MACRO_OPTIONAL;
 int runtime_macros_controller(uint64_t buttons,int32_t lx,int32_t ly) MNG_MACRO_OPTIONAL;
+void runtime_macros_context(unsigned context,int blocked) MNG_MACRO_OPTIONAL;
 #undef MNG_MACRO_OPTIONAL

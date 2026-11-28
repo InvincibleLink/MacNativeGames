@@ -50,6 +50,9 @@ int main(void) {
     assert(macro_record_init(&r,2,1));
     for(int i=0;i<4;i++){live.buttons=(uint64_t)i;assert(macro_record_push(&r,1000000000+(uint64_t)i*1000000,(uint64_t)i,1000000,live));}
     assert(r.count==2&&macro_record_at(&r,0)->input.buttons==2&&macro_record_at(&r,1)->input.buttons==3);
+    assert(macro_record_init(&r,2,0));assert(macro_record_push(&r,1,0,250000,live));
+    for(uint64_t i=1;i<=10000;i++)assert(macro_record_push(&r,1+i*1001,i,250000,live));
+    assert(r.standard_us==2502); /* retain sub-microsecond fractions across samples */
     macro_record_dispose(&r); macro_engine_dispose(&e);
     puts("pass: macro snapshots, edges, loops, cancellation, conditions, clocks and recording");
 }
