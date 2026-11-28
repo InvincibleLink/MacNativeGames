@@ -1,0 +1,45 @@
+#import <Cocoa/Cocoa.h>
+#include <assert.h>
+#include <time.h>
+#include "macro_runtime.h"
+/* Exercise the actual editor's actions, not a separately implemented UI. */
+#include "../shared/runtime/macro_ui.m"
+static uint64_t fakeNS=1000000000;
+uint64_t runtime_now_ns(void){return fakeNS;}
+void runtime_input_clear_window(void){}
+void runtime_gamepad_text_capture(int on){(void)on;}
+uint8_t *runtime_module_base(const char *name){(void)name;return NULL;}
+static void pointer_changed(void){}
+int main(int argc,char **argv){@autoreleasepool{
+    assert(argc>=2);[NSApplication sharedApplication];[NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+    NSString *controls=[@(argv[1]) stringByAppendingPathComponent:@"controls.txt"];setenv("TOTK_CONTROLS",controls.UTF8String,1);
+    NSWindow *w=[[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,1280,800) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+    w.alphaValue=0;w.ignoresMouseEvents=YES;w.hasShadow=NO;[w orderFront:nil];
+    runtime_macros_attach((__bridge void *)w.contentView,pointer_changed);assert(macroUI.session.store.items.count>=5);
+    [macroUI openEditor];assert(macroUI.editor.superview);assert(macroUI.editor.table.numberOfRows>0);
+    MNGMacroEditor *editor=macroUI.editor;
+    uint64_t before=[editor.events[1][@"at"] unsignedLongLongValue];
+    [editor setGaps:[NSIndexSet indexSetWithIndex:1] value:5 mode:0];assert([editor.events[1][@"at"] unsignedLongLongValue]==5);
+    [editor undo:nil];assert([editor.events[1][@"at"] unsignedLongLongValue]==before);
+    [editor redo:nil];assert([editor.events[1][@"at"] unsignedLongLongValue]==5);
+    NSUInteger count=macroUI.session.store.items.count;[editor duplicate:nil];assert(macroUI.session.store.items.count==count+1);
+    assert(![macroUI.session.store.items.lastObject[@"variant"][@"id"] isEqual:macroUI.session.store.items.firstObject[@"variant"][@"id"]]);
+    assert(runtime_macros_controller(UINT64_C(1)<<15,0,0));assert(editor.table.selectedRow>=0);runtime_macros_controller(0,0,0);
+    [editor.table selectAll:nil];[editor trim:nil];NSString *trimError=nil;assert([macroUI.session.store compile:editor.draft error:&trimError]);[editor undo:nil];
+    if(argc>2){
+        [w.contentView layoutSubtreeIfNeeded];[w.contentView displayIfNeeded];[CATransaction flush];[NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.15]];[w.contentView displayIfNeeded];NSBitmapImageRep *bitmap=[w.contentView bitmapImageRepForCachingDisplayInRect:w.contentView.bounds];[w.contentView cacheDisplayInRect:w.contentView.bounds toBitmapImageRep:bitmap];
+        assert([[bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:@(argv[2]) atomically:YES]);
+    }
+    [macroUI closeEditor];macroUI.selected=0;[macroUI run:nil];
+    for(int i=0;i<10;i++){fakeNS+=33333333;runtime_macros_frame(fakeNS);uint64_t b=2;int32_t x=0,y=0,rx=0,ry=0;runtime_macros_input(&b,&x,&y,&rx,&ry);assert(b&2);if(i==0)assert(b&1);}
+    runtime_macros_suspend("probe focus loss");assert(runtime_macros_speed()==1);
+    uint64_t b=2;int32_t x=0,y=0,rx=0,ry=0;runtime_macros_input(&b,&x,&y,&rx,&ry);assert(b==2);
+    assert([macroUI.session beginRecording:0.25]);
+    for(int i=0;i<20;i++){fakeNS+=33333333;runtime_macros_frame(fakeNS);b=i<10?1:0;runtime_macros_input(&b,&x,&y,&rx,&ry);}
+    NSMutableDictionary *recorded=[macroUI.session finishRecording];assert(recorded);assert(runtime_macros_speed()==1);
+    NSString *error=nil;assert([macroUI.session.store compile:recorded error:&error]);
+    assert([recorded[@"variant"][@"timeline"][@"duration"] unsignedLongLongValue]>180000);
+    [macroUI.session.store.items addObject:recorded];assert([macroUI.session.store checkpoint:recorded]);
+    puts("pass: actual macro UI, batch editing, undo, variants, input hook, cancellation and slow recording");
+    [w orderOut:nil];
+}return 0;}

@@ -791,6 +791,13 @@ static void settings_picture_rows(NSMutableArray<TOTKSettingRow *> *rows, int mo
 
 static NSArray<TOTKSettingRow *> *settings_rows(void) {
  NSMutableArray<TOTKSettingRow *> *rows=[NSMutableArray array];
+#ifdef GAME_BOTW
+ if(runtime_macros_show){
+  TOTKSettingRow *macros=[TOTKSettingRow new];macros.title=settings_text("快捷操作与录制","Macros and recording");macros.page=SETTINGS_PAGE_INPUT;
+  macros.text=^NSString *{return settings_text("多配置版本、循环、录制与时序编辑","Variants, loops, recording and timing editor");};
+  macros.buttonTitle=settings_text("打开编辑器…","Open editor…");macros.buttonAction=^{settings_show(0);runtime_macros_show();};[rows addObject:macros];
+ }
+#endif
  /* Display */
  [rows addObject:settings_row(settings_text("性能信息","Overlay"),
   @[settings_on_off(0),settings_text("极简 FPS","Bare FPS"),settings_text("FPS 与游玩时间","FPS + playtime"),settings_text("全部","All"),

@@ -1,0 +1,675 @@
+[
+  {
+    "schemaVersion": 1,
+    "macroId": "repeat-a",
+    "name": "连按拾取",
+    "gameId": "botw",
+    "variant": {
+      "id": "30帧·连按A",
+      "revisionId": "builtin-2026-11-28-1",
+      "name": "30帧·连按A",
+      "source": "builtin-experimental",
+      "reference": {
+        "gameVersions": [
+          "1.6.0",
+          "1.9.0"
+        ],
+        "scene": "连按拾取",
+        "tips": [
+          "普通连按示例；请先确认 A 在当前场景的作用。"
+        ]
+      },
+      "timeline": {
+        "unit": "input_frame",
+        "referenceFps": 30,
+        "duration": 6,
+        "events": [
+          {
+            "id": "event-1",
+            "at": 0,
+            "down": [
+              "A"
+            ]
+          },
+          {
+            "id": "event-2",
+            "at": 2,
+            "up": [
+              "A"
+            ]
+          }
+        ]
+      },
+      "input": {
+        "policy": "takeover",
+        "ownedButtons": [
+          "A"
+        ],
+        "ownedAxes": []
+      },
+      "repeat": {
+        "mode": "until_stopped",
+        "count": 0,
+        "gap": 1
+      }
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "macroId": "windbomb",
+    "name": "风弹",
+    "gameId": "botw",
+    "variant": {
+      "id": "30帧·悬崖实验",
+      "revisionId": "builtin-2026-11-28-1",
+      "name": "30帧·悬崖实验",
+      "source": "builtin-experimental",
+      "reference": {
+        "gameVersions": [
+          "1.6.0",
+          "1.9.0"
+        ],
+        "scene": "风弹",
+        "tips": [
+          "实验时序，尚未在本运行时校准；可直接修改试错。",
+          "选中圆形炸弹、装备弓，确认两种炸弹可用，在悬崖边向前起跳。",
+          "切弹依赖能力菜单当前顺序；先检查并调整右摇杆方向和等待。"
+        ]
+      },
+      "timeline": {
+        "unit": "input_frame",
+        "referenceFps": 30,
+        "duration": 41,
+        "events": [
+          {
+            "id": "event-1",
+            "at": 0,
+            "down": [
+              "ZL"
+            ],
+            "axes": {
+              "1": 32767
+            }
+          },
+          {
+            "id": "event-2",
+            "at": 2,
+            "down": [
+              "X"
+            ]
+          },
+          {
+            "id": "event-3",
+            "at": 4,
+            "down": [
+              "L"
+            ],
+            "up": [
+              "X",
+              "ZL"
+            ],
+            "axes": {
+              "1": 0
+            }
+          },
+          {
+            "id": "event-4",
+            "at": 10,
+            "down": [
+              "ZR"
+            ],
+            "up": [
+              "L"
+            ]
+          },
+          {
+            "id": "event-5",
+            "at": 12,
+            "down": [
+              "UP"
+            ],
+            "up": [
+              "ZR"
+            ]
+          },
+          {
+            "id": "event-6",
+            "at": 14,
+            "axes": {
+              "2": 32767
+            }
+          },
+          {
+            "id": "event-7",
+            "at": 16,
+            "down": [
+              "L"
+            ],
+            "up": [
+              "UP"
+            ],
+            "axes": {
+              "2": 0
+            }
+          },
+          {
+            "id": "event-8",
+            "at": 22,
+            "up": [
+              "L"
+            ]
+          },
+          {
+            "id": "event-9",
+            "at": 24,
+            "down": [
+              "UP"
+            ]
+          },
+          {
+            "id": "event-10",
+            "at": 26,
+            "axes": {
+              "2": -32767
+            }
+          },
+          {
+            "id": "event-11",
+            "at": 28,
+            "down": [
+              "L"
+            ],
+            "up": [
+              "UP"
+            ],
+            "axes": {
+              "2": 0
+            }
+          },
+          {
+            "id": "event-12",
+            "at": 34,
+            "up": [
+              "L"
+            ]
+          },
+          {
+            "id": "event-13",
+            "at": 36,
+            "down": [
+              "L"
+            ]
+          },
+          {
+            "id": "event-14",
+            "at": 38,
+            "up": [
+              "L"
+            ]
+          }
+        ]
+      },
+      "input": {
+        "policy": "takeover",
+        "ownedButtons": [
+          "X",
+          "L",
+          "ZL",
+          "ZR",
+          "UP"
+        ],
+        "ownedAxes": [
+          1,
+          2
+        ]
+      },
+      "repeat": {
+        "mode": "count",
+        "count": 1,
+        "gap": 1
+      }
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "macroId": "windbomb",
+    "name": "风弹",
+    "gameId": "botw",
+    "variant": {
+      "id": "60帧·悬崖实验",
+      "revisionId": "builtin-2026-11-28-1",
+      "name": "60帧·悬崖实验",
+      "source": "builtin-experimental",
+      "reference": {
+        "gameVersions": [
+          "1.6.0",
+          "1.9.0"
+        ],
+        "scene": "风弹",
+        "tips": [
+          "实验时序，尚未在本运行时校准；可直接修改试错。",
+          "选中圆形炸弹、装备弓，确认两种炸弹可用，在悬崖边向前起跳。",
+          "切弹依赖能力菜单当前顺序；先检查并调整右摇杆方向和等待。"
+        ]
+      },
+      "timeline": {
+        "unit": "input_frame",
+        "referenceFps": 60,
+        "duration": 81,
+        "events": [
+          {
+            "id": "event-1",
+            "at": 0,
+            "down": [
+              "ZL"
+            ],
+            "axes": {
+              "1": 32767
+            }
+          },
+          {
+            "id": "event-2",
+            "at": 4,
+            "down": [
+              "X"
+            ]
+          },
+          {
+            "id": "event-3",
+            "at": 8,
+            "down": [
+              "L"
+            ],
+            "up": [
+              "X",
+              "ZL"
+            ],
+            "axes": {
+              "1": 0
+            }
+          },
+          {
+            "id": "event-4",
+            "at": 20,
+            "down": [
+              "ZR"
+            ],
+            "up": [
+              "L"
+            ]
+          },
+          {
+            "id": "event-5",
+            "at": 24,
+            "down": [
+              "UP"
+            ],
+            "up": [
+              "ZR"
+            ]
+          },
+          {
+            "id": "event-6",
+            "at": 28,
+            "axes": {
+              "2": 32767
+            }
+          },
+          {
+            "id": "event-7",
+            "at": 32,
+            "down": [
+              "L"
+            ],
+            "up": [
+              "UP"
+            ],
+            "axes": {
+              "2": 0
+            }
+          },
+          {
+            "id": "event-8",
+            "at": 44,
+            "up": [
+              "L"
+            ]
+          },
+          {
+            "id": "event-9",
+            "at": 48,
+            "down": [
+              "UP"
+            ]
+          },
+          {
+            "id": "event-10",
+            "at": 52,
+            "axes": {
+              "2": -32767
+            }
+          },
+          {
+            "id": "event-11",
+            "at": 56,
+            "down": [
+              "L"
+            ],
+            "up": [
+              "UP"
+            ],
+            "axes": {
+              "2": 0
+            }
+          },
+          {
+            "id": "event-12",
+            "at": 68,
+            "up": [
+              "L"
+            ]
+          },
+          {
+            "id": "event-13",
+            "at": 72,
+            "down": [
+              "L"
+            ]
+          },
+          {
+            "id": "event-14",
+            "at": 76,
+            "up": [
+              "L"
+            ]
+          }
+        ]
+      },
+      "input": {
+        "policy": "takeover",
+        "ownedButtons": [
+          "X",
+          "L",
+          "ZL",
+          "ZR",
+          "UP"
+        ],
+        "ownedAxes": [
+          1,
+          2
+        ]
+      },
+      "repeat": {
+        "mode": "count",
+        "count": 1,
+        "gap": 1
+      }
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "macroId": "tcr",
+    "name": "飞雷神 TCR",
+    "gameId": "botw",
+    "variant": {
+      "id": "30帧·基础TCR实验",
+      "revisionId": "builtin-2026-11-28-1",
+      "name": "30帧·基础TCR实验",
+      "source": "builtin-experimental",
+      "reference": {
+        "gameVersions": [
+          "1.6.0",
+          "1.9.0"
+        ],
+        "scene": "飞雷神 TCR",
+        "tips": [
+          "实验动作片段，成功依赖目标标记、起跳高度与落地时机。",
+          "请先准备对应 TCR 前置条件；微调 ZR 与 Y 之间的间隔。"
+        ]
+      },
+      "timeline": {
+        "unit": "input_frame",
+        "referenceFps": 30,
+        "duration": 13,
+        "events": [
+          {
+            "id": "event-1",
+            "at": 0,
+            "down": [
+              "ZL"
+            ]
+          },
+          {
+            "id": "event-2",
+            "at": 2,
+            "down": [
+              "X"
+            ]
+          },
+          {
+            "id": "event-3",
+            "at": 4,
+            "down": [
+              "ZR"
+            ],
+            "up": [
+              "X"
+            ]
+          },
+          {
+            "id": "event-4",
+            "at": 5,
+            "down": [
+              "Y"
+            ]
+          },
+          {
+            "id": "event-5",
+            "at": 6,
+            "up": [
+              "ZR"
+            ]
+          },
+          {
+            "id": "event-6",
+            "at": 10,
+            "up": [
+              "Y",
+              "ZL"
+            ]
+          }
+        ]
+      },
+      "input": {
+        "policy": "takeover",
+        "ownedButtons": [
+          "X",
+          "Y",
+          "ZL",
+          "ZR"
+        ],
+        "ownedAxes": []
+      },
+      "repeat": {
+        "mode": "count",
+        "count": 1,
+        "gap": 1
+      }
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "macroId": "windbomb-relay",
+    "name": "风弹接力",
+    "gameId": "botw",
+    "variant": {
+      "id": "30帧·接力实验",
+      "revisionId": "builtin-2026-11-28-1",
+      "name": "30帧·固定间隔实验",
+      "source": "builtin-experimental",
+      "reference": {
+        "gameVersions": [
+          "1.6.0",
+          "1.9.0"
+        ],
+        "scene": "风弹",
+        "tips": [
+          "实验固定间隔接力，先调好单次风弹，再调整轮间等待。",
+          "不自动判断高度与炸弹冷却，可随时停止或改为单次。"
+        ]
+      },
+      "timeline": {
+        "unit": "input_frame",
+        "referenceFps": 30,
+        "duration": 41,
+        "events": [
+          {
+            "id": "event-1",
+            "at": 0,
+            "down": [
+              "ZL"
+            ],
+            "axes": {
+              "1": 32767
+            }
+          },
+          {
+            "id": "event-2",
+            "at": 2,
+            "down": [
+              "X"
+            ]
+          },
+          {
+            "id": "event-3",
+            "at": 4,
+            "down": [
+              "L"
+            ],
+            "up": [
+              "X",
+              "ZL"
+            ],
+            "axes": {
+              "1": 0
+            }
+          },
+          {
+            "id": "event-4",
+            "at": 10,
+            "down": [
+              "ZR"
+            ],
+            "up": [
+              "L"
+            ]
+          },
+          {
+            "id": "event-5",
+            "at": 12,
+            "down": [
+              "UP"
+            ],
+            "up": [
+              "ZR"
+            ]
+          },
+          {
+            "id": "event-6",
+            "at": 14,
+            "axes": {
+              "2": 32767
+            }
+          },
+          {
+            "id": "event-7",
+            "at": 16,
+            "down": [
+              "L"
+            ],
+            "up": [
+              "UP"
+            ],
+            "axes": {
+              "2": 0
+            }
+          },
+          {
+            "id": "event-8",
+            "at": 22,
+            "up": [
+              "L"
+            ]
+          },
+          {
+            "id": "event-9",
+            "at": 24,
+            "down": [
+              "UP"
+            ]
+          },
+          {
+            "id": "event-10",
+            "at": 26,
+            "axes": {
+              "2": -32767
+            }
+          },
+          {
+            "id": "event-11",
+            "at": 28,
+            "down": [
+              "L"
+            ],
+            "up": [
+              "UP"
+            ],
+            "axes": {
+              "2": 0
+            }
+          },
+          {
+            "id": "event-12",
+            "at": 34,
+            "up": [
+              "L"
+            ]
+          },
+          {
+            "id": "event-13",
+            "at": 36,
+            "down": [
+              "L"
+            ]
+          },
+          {
+            "id": "event-14",
+            "at": 38,
+            "up": [
+              "L"
+            ]
+          }
+        ]
+      },
+      "input": {
+        "policy": "takeover",
+        "ownedButtons": [
+          "X",
+          "L",
+          "ZL",
+          "ZR",
+          "UP"
+        ],
+        "ownedAxes": [
+          1,
+          2
+        ]
+      },
+      "repeat": {
+        "mode": "count",
+        "count": 2,
+        "gap": 120
+      }
+    }
+  }
+]

@@ -50,6 +50,8 @@
    keyboard, mouse or controller input (TOTKInputView, front_mouse_update and gamepad capture). The controls read their
    values again twice a second, so they always show what is in force. */
 #pragma once
+extern void runtime_macros_suspend(const char *) __attribute__((weak_import));
+extern int runtime_macros_controller(uint64_t,int32_t,int32_t) __attribute__((weak_import));
 #import <QuartzCore/QuartzCore.h>   /* the tabs' sliding block (CAMediaTimingFunction) and the glass's layers */
 #include "../third_party/d2r_gfx/gfx/nvn/totk_shader_contrib.h"   /* the contribution file, TOTK_REPO_URL */
 #include "../third_party/d2r_gfx/gfx/nvn/totk_contrib_upload.h"   /* the shader inbox: the 着色器贡献 page (contrib_tab.h) */
@@ -1341,6 +1343,7 @@ static void settings_vr_capture(void) {
 static void settings_show(int open) {   /* main thread */
  open=!!open;
  if(!window||open==settingsOpen||(open&&textEntryOpen))return;
+ if(open&&runtime_macros_suspend)runtime_macros_suspend("settings");
  /* Made again at every opening: what the game offers (aspect ratio, resolution) is known only once its code is in. */
  /* With VR running, the first opening shows the VR page (user 2026-10-30: "启动vr的时候 打开设置 默认打开vr tab"); later ones
     the page left last. */
@@ -1382,6 +1385,7 @@ static void settings_user_added(NSString *name) {
 static NSTimer *settingsControllerTimer;
 static BOOL settingsControllerReady;
 static void settings_controller_tick(RuntimeGamepadState pad,BOOL requested,BOOL active,double now){
+ if(!textEntryOpen&&active&&runtime_macros_controller&&runtime_macros_controller(pad.buttons,pad.lx,pad.ly))return;
  if(textEntryOpen||!active||!pad.connected){
   settingsControllerReady=NO;
   if(settingsOpen)[settingsPanel controllerPad:pad time:now active:NO];

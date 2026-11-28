@@ -4,7 +4,7 @@ typedef struct { uint64_t ns, epoch, standard_us; MacroInput input; } MacroSampl
 typedef struct {
     MacroSample *samples;
     size_t capacity, count, head;
-    uint64_t last_ns, standard_us;
+    uint64_t last_ns, standard_us, fraction;
     int active, ring, overflow;
 } MacroRecorder;
 int macro_record_init(MacroRecorder *r, size_t capacity, int ring);

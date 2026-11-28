@@ -12,6 +12,7 @@
 #include <unistd.h>
 #include "game_patches.h"
 #include "game_version.h"
+#include "macro_runtime.h"
 #include "pchtxt.h"
 #include "aspect_math.h"   /* the aspect ratio: TOTK_ASPECT parsing */
 #include "botw_shadow_res.h"   /* 1.9.0's sun shadow map at 2048 (TOTK_SHADOW_RES, shadows.txt) */
@@ -177,6 +178,7 @@ static void frame_step_measure(uint64_t now_ns) {
     for (unsigned i = 0; i < frame_sample_count; i++) sum += frame_samples[i];
     double step = sum / frame_sample_count;
     if (step > 1.0 / 15.0) step = 1.0 / 15.0;
+    if (runtime_macros_speed) step *= runtime_macros_speed(); /* experimental recording speed; restored by session lifecycle */
     report_game += step;
     atomic_store_explicit(frame_step_data, frame_step_bits((float)step), memory_order_release);
 }
@@ -196,6 +198,7 @@ static void pad_tick_advance(void) {
     }
 }
 void runtime_frame_step_update(uint64_t now_ns) {
+    if (runtime_macros_frame) runtime_macros_frame(now_ns);
     botw_stereo_tick(now_ns);
     botw_aspect_apply();   /* the aspect ratio */
     botw_output_tick();    /* key 3 */

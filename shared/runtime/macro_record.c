@@ -16,7 +16,10 @@ const MacroSample *macro_record_at(const MacroRecorder *r, size_t index) {
 int macro_record_push(MacroRecorder *r, uint64_t ns, uint64_t epoch, uint32_t speed_ppm, MacroInput input) {
     if (!r->active || !r->capacity || speed_ppm < 100000 || speed_ppm > 1000000) return 0;
     if (r->last_ns && ns < r->last_ns) { r->active = 0; return 0; }
-    if (r->count) r->standard_us += ((ns - r->last_ns) / 1000) * speed_ppm / 1000000;
+    if (r->count) {
+        __uint128_t scaled=(__uint128_t)(ns-r->last_ns)*speed_ppm+r->fraction;
+        r->standard_us+=(uint64_t)(scaled/1000000000);r->fraction=(uint64_t)(scaled%1000000000);
+    }
     r->last_ns = ns;
     const MacroSample *last = r->count ? macro_record_at(r, r->count - 1) : NULL;
     if (last && last->input.buttons == input.buttons && !memcmp(last->input.axes, input.axes, sizeof input.axes)) return 1;
