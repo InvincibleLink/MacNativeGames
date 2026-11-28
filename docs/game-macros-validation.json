@@ -1,0 +1,94 @@
+{
+  "date": "2026-11-28",
+  "gameVersion": "1.6.0",
+  "runtimeCommit": "d5fe5773",
+  "cases": [
+    {
+      "fps": 30,
+      "mfx": "0",
+      "source_commit": "d5fe577",
+      "world_ready": true,
+      "exit_code": 0,
+      "seconds": 38.9,
+      "input_trace_lines": 155,
+      "observed_input_epoch_hz": 28.92,
+      "slow_recording_ratios": [
+        0.24999995992723814,
+        0.24999927037175879,
+        0.2500001230470586
+      ],
+      "speed_restored": true,
+      "slow_speed_observed": true,
+      "trial_has_output_trace": true,
+      "ui_snapshots_present": true,
+      "user_profile_unchanged": true
+    },
+    {
+      "fps": 60,
+      "mfx": "0",
+      "source_commit": "d5fe577",
+      "world_ready": true,
+      "exit_code": 0,
+      "seconds": 38.3,
+      "input_trace_lines": 315,
+      "observed_input_epoch_hz": 56.46,
+      "slow_recording_ratios": [
+        0.24999857524047542,
+        0.24999984261218447,
+        0.24999996346972359
+      ],
+      "speed_restored": true,
+      "slow_speed_observed": true,
+      "trial_has_output_trace": true,
+      "ui_snapshots_present": true,
+      "user_profile_unchanged": true
+    },
+    {
+      "fps": 60,
+      "mfx": "interp",
+      "source_commit": "d5fe577",
+      "world_ready": true,
+      "exit_code": 0,
+      "seconds": 38.5,
+      "input_trace_lines": 263,
+      "observed_input_epoch_hz": 47.4,
+      "slow_recording_ratios": [
+        0.2499988973183884,
+        0.2500004763002521,
+        0.25000015173040807
+      ],
+      "speed_restored": true,
+      "slow_speed_observed": true,
+      "trial_has_output_trace": true,
+      "ui_snapshots_present": true,
+      "user_profile_unchanged": true
+    },
+    {
+      "fps": 30,
+      "mfx": "0",
+      "gui": true,
+      "source_commit": "d5fe577",
+      "world_ready": true,
+      "exit_code": 0,
+      "seconds": 106.1,
+      "input_trace_lines": 168,
+      "observed_input_epoch_hz": 30.14,
+      "slow_recording_ratios": [
+        0.24999978027606684,
+        0.249998437634754,
+        0.2500002629895393
+      ],
+      "speed_restored": true,
+      "slow_speed_observed": true,
+      "trial_has_output_trace": true,
+      "ui_snapshots_present": true,
+      "user_profile_unchanged": true
+    }
+  ],
+  "notes": [
+    "Player readiness requires initialized matching Havok and world-matrix positions.",
+    "Window game image visually confirmed in Hyrule Castle; AppKit components captured independently.",
+    "These are input/recording acceptance runs, not windbomb or TCR success-rate measurements.",
+    "Physical controller, OS keyboard shortcuts and fullscreen mouse capture require separate acceptance."
+  ]
+}

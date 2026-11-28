@@ -3,6 +3,7 @@ from pathlib import Path
 import subprocess
 import shutil
 import sys
+import json
 import tempfile
 import unittest
 
@@ -27,6 +28,8 @@ class MacroCore(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == 'darwin', 'Foundation requires macOS')
     def test_library_and_shipped_catalog(self):
+        embedded = (ROOT / 'shared/runtime/macro_presets.inc').read_text().split('=\n', 1)[1].strip().removesuffix(';')
+        self.assertEqual(json.loads(json.loads(embedded)), json.loads((ROOT / 'games/botw/assets/macros/catalog.json').read_text()))
         with tempfile.TemporaryDirectory() as d:
             exe = Path(d) / 'macro-store'
             subprocess.run(['xcrun', 'clang', '-std=c11', '-fobjc-arc', '-Wall', '-Wextra', '-Werror',

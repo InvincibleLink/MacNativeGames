@@ -27,13 +27,27 @@ def manifest(folder):
             for p in folder.rglob('*') if p.is_file()}
 
 
+def player_ready(text):
+    # BotW allocates the Havok object before initializing its position. A nonzero
+    # pointer alone can still mean the loading screen, so require matching roots.
+    lines = re.findall(r'tag=macro_ready status=position .*?xyz=([-\d.,]+) matrix=0x[\da-f]+ xyz=([-\d.,]+)', text)
+    if not lines:
+        return False
+    havok, matrix = ([float(v) for v in point.split(',')] for point in lines[-1])
+    return any(abs(v)>0.01 for v in havok) and sum((a-b)**2 for a,b in zip(havok,matrix))<25
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--app', type=Path, required=True)
     ap.add_argument('--profile', type=Path, default=Path.home() / 'Library/Application Support/MacNativeGames/BotW/profile')
     ap.add_argument('--fps', type=int, choices=(30, 60, 120), default=30)
     ap.add_argument('--mfx', choices=('0', 'interp'), default='0')
+    ap.add_argument('--gui', action='store_true', help='launch the app executable for manual keyboard/window acceptance')
+    ap.add_argument('--hold-seconds', type=int, default=0, help='leave the editor open before closing (for manual acceptance)')
     args = ap.parse_args()
+    if not 0 <= args.hold_seconds <= 180:
+        ap.error('--hold-seconds must be 0..180')
     info = plistlib.loads((args.app / 'Contents/Info.plist').read_bytes())
     if info.get('CFBundleShortVersionString') != '1.6.0':
         ap.error('this acceptance script currently targets BotW 1.6.0')
@@ -45,6 +59,8 @@ def main():
     commands, log = work / 'input.txt', work / 'runtime.log'
     commands.touch()
     (work / 'controls.txt').write_text('')
+    (work / '.contribution.txt.upload').write_text('off\n')
+    (work / '.contribution.txt.reminded').write_text('never\n')
     res = args.app / 'Contents/Resources/totk'
     env = dict(os.environ, TOTK_PROFILE_DIR=str(work / 'profile'), TOTK_CONTROLS=str(work / 'controls.txt'),
                TOTK_INPUT_FILE=str(commands), TOTK_SHADER_CACHE=str(work / 'cache'),
@@ -59,8 +75,15 @@ def main():
     for name in ('DM_SAVE', 'DM_SAVE_device', 'TOTK_CLOUD_SAVE_DIR', 'TOTK_CLOUD_SAVE_FOLDER', 'TOTK_VR_CONTROL'):
         env.pop(name, None)
     env['TOTK_DSU'] = '0'
+    env['TOTK_CLOUD_SAVE_DIR'] = '0'  # GUI launcher must not offer or synchronize a cloud folder.
+    if args.gui:
+        env['TOTK_ASSUME_FOCUS'] = '0'
+        env['TOTK_IGNORE_USER_INPUT'] = '0'
+        env['TOTK_DEBUG_LOG'] = '1'
     started = time.monotonic()
-    report = dict(app=str(args.app), directory=str(work), fps=args.fps, mfx=args.mfx, source_commit=info.get('MNGSourceCommit'))
+    started_wall = time.time()
+    gui_log = Path.home() / 'Library/Logs/MacNativeGames/botw.log'
+    report = dict(app=str(args.app), directory=str(work), fps=args.fps, mfx=args.mfx, gui=args.gui, source_commit=info.get('MNGSourceCommit'))
     print(json.dumps(report), flush=True)
 
     def send(*lines):
@@ -68,7 +91,10 @@ def main():
             out.write('\n'.join(lines) + '\n')
 
     def readlog():
-        return log.read_text(errors='replace') if log.exists() else ''
+        text = log.read_text(errors='replace') if log.exists() else ''
+        if args.gui and gui_log.exists() and gui_log.stat().st_mtime >= started_wall:
+            text += gui_log.read_text(errors='replace')
+        return text
 
     def wait_for(predicate, seconds):
         deadline = time.monotonic() + seconds
@@ -80,21 +106,22 @@ def main():
 
     with GameSlot(owner='codex', purpose='BotW macro acceptance on a save copy', expect_seconds=300) as slot:
         with log.open('w') as output:
-            game = slot.popen([str(res / 'build/totk-native'), 'rewritten/botw160', 'boot'],
+            command = [str(args.app / 'Contents/MacOS' / info['CFBundleExecutable'])] if args.gui else [str(res / 'build/totk-native'), 'rewritten/botw160', 'boot']
+            game = slot.popen(command,
                              cwd=res, env=env, stdout=output, stderr=output)
             try:
-                report['save_load_started'] = wait_for(lambda text: '[autoload] load started' in text, 100)
+                report['save_load_started'] = None if args.gui else wait_for(lambda text: '[autoload] load started' in text, 100)
                 deadline = time.monotonic() + 100
                 while game.poll() is None and time.monotonic() < deadline:
                     send('survey pos macro_ready')
-                    if wait_for(lambda text: 'tag=macro_ready status=position' in text, 1):
+                    if wait_for(player_ready, 1):
                         break
-                report['world_ready'] = 'tag=macro_ready status=position' in readlog()
+                report['world_ready'] = player_ready(readlog())
                 if not report['world_ready']:
                     raise RuntimeError('player did not load; macro gameplay acceptance was not run')
                 # Let streaming settle before measuring the normal gameplay input cadence.
                 wait_for(lambda text: False, 5)
-                send(f'shot {work / "game.png"}', 'macro run')
+                send(f'wshot {work / "game.png"}', 'macro run')
                 wait_for(lambda text: '[macro-input]' in text, 10)
                 time.sleep(2)
                 send('macro stop', 'macro status', 'macro record 0.25', 'macro status')
@@ -105,6 +132,7 @@ def main():
                 time.sleep(1)
                 send(f'wshot {work / "window-game.png"}', f'macro snapshot {work / "ui"}', 'macro status')
                 time.sleep(1)
+                wait_for(lambda text: False, args.hold_seconds)
                 send('macro hide', 'close')
                 game.wait(timeout=20)
             except (RuntimeError, subprocess.TimeoutExpired) as error:
@@ -114,6 +142,8 @@ def main():
                     game.terminate()
                     game.wait(timeout=10)
     text = readlog()
+    if args.gui:
+        log.write_text(text)
     states = [json.loads(line.split('[macros] ', 1)[1]) for line in text.splitlines() if line.startswith('[macros] {')]
     recordings = [json.loads(p.read_text()) for p in (work / 'macros').rglob('recordings/*.json')]
     trials = [json.loads(p.read_text()) for p in (work / 'macros').rglob('trials/*.json')]
