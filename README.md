@@ -200,6 +200,8 @@ See [docs/how-it-works.md](docs/how-it-works.md).
 
 Recorded performance experiments, remaining work and comparison methods: [Mac performance follow-ups](docs/performance-followups.md).
 
+Planned in-game floating controls, input recording and editable macro variants: [design and implementation plan (Chinese)](docs/game-macros-plan.zh-CN.md).
+
 Measuring by game state with the Metal performance tools of macOS 27 (`TOTK_STATE_REPORTING=1`, `metal_perf_report.py`): [Metal performance diagnostics](docs/metal-performance-diagnostics.md).
 
 ## Acknowledgements
@@ -407,6 +409,8 @@ MNG Launcher 和每个游戏**每天最多上报一次**到 [mac-native-games.co
 见 [docs/how-it-works.md](docs/how-it-works.md)。
 
 已做的性能实验、待办与对比方法见 [Mac 性能待做](docs/performance-followups.md)。
+
+游戏内半透明悬浮操作、输入录制与宏配置版本功能待实现，见 [方案与实施规划](docs/game-macros-plan.zh-CN.md)。
 
 用 macOS 27 的 Metal 性能工具按游戏状态测量（`TOTK_STATE_REPORTING=1`、`metal_perf_report.py`）：见 [Metal 性能诊断](docs/metal-performance-diagnostics.md#macos-27-上的-metal-性能诊断)。
 
