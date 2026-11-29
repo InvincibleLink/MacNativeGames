@@ -10,6 +10,30 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 class MacroCore(unittest.TestCase):
+    def test_windbomb_action_boundaries(self):
+        catalog=json.loads((ROOT / 'games/botw/assets/macros/catalog.json').read_text())
+        for item in catalog:
+            if item['macroId'] not in ('windbomb', 'windbomb-relay'):
+                continue
+            with self.subTest(variant=item['variant']['id']):
+                timeline=item['variant']['timeline'];events=timeline['events'];fps=timeline['referenceFps']
+                manual='手动引爆' in item['variant']['id']
+                presses=[e for e in events if 'L' in e.get('down', [])]
+                self.assertEqual(len(presses), 2 if manual else 3)
+                bow=next(e for e in events if 'ZR' in e.get('down', []))
+                self.assertLessEqual((bow['at']-presses[0]['at'])/fps, 1/30+1e-9)
+                closed=None;held=set()
+                for event in events:
+                    if 'UP' in event.get('up', []):
+                        closed=event['at']
+                    held.difference_update(event.get('up', []));held.update(event.get('down', []))
+                    if 'L' in event.get('down', []):
+                        self.assertNotIn('UP', held)
+                        if closed is not None:
+                            self.assertGreaterEqual((event['at']-closed)/fps, 2/30-1e-9)
+                self.assertFalse(held)
+                self.assertTrue(all(e.get('note') for e in events))
+
     @unittest.skipUnless(sys.platform == 'darwin', 'AppKit requires macOS')
     def test_actual_appkit_editor_and_input_session(self):
         with tempfile.TemporaryDirectory() as d:

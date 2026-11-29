@@ -29,6 +29,7 @@ static NSTextField *field(NSString *text,NSRect frame) {
 static BOOL numericText(id text,double *value){NSScanner *scanner=[NSScanner scannerWithString:[text description]?:@""];return [scanner scanDouble:value]&&scanner.isAtEnd&&isfinite(*value);}
 static NSString *eventText(NSDictionary *e) {
     NSMutableArray *parts=[NSMutableArray array];
+    if([e[@"note"] isKindOfClass:NSString.class]&&[e[@"note"] length])[parts addObject:e[@"note"]];
     if([e[@"down"] count])[parts addObject:[@"按下 " stringByAppendingString:[e[@"down"] componentsJoinedByString:@" + "]]];
     if([e[@"up"] count])[parts addObject:[@"松开 " stringByAppendingString:[e[@"up"] componentsJoinedByString:@" + "]]];
     NSArray *names=@[@"LX",@"LY",@"RX",@"RY"];
@@ -269,7 +270,8 @@ static NSString *eventText(NSDictionary *e) {
 - (void)editEvent:(id)sender {
     (void)sender;NSInteger row=self.table.selectedRow;if(row<0)return;NSDictionary *e=self.events[(NSUInteger)row];
     NSAlert *a=[NSAlert new];a.messageText=@"编辑输入事件";a.informativeText=@"同一事件的按键同时改变。摇杆填写 -100 到 100；留空保留之前的值。";
-    NSView *v=[[NSView alloc] initWithFrame:NSMakeRect(0,0,510,340)];NSMutableArray *down=[NSMutableArray array],*up=[NSMutableArray array];NSArray *names=MNGMacroStore.buttonNames;
+    NSView *v=[[NSView alloc] initWithFrame:NSMakeRect(0,0,510,390)];NSMutableArray *down=[NSMutableArray array],*up=[NSMutableArray array];NSArray *names=MNGMacroStore.buttonNames;
+    NSTextField *noteLabel=label(@"步骤说明",NSMakeRect(0,354,80,24));noteLabel.textColor=NSColor.labelColor;[v addSubview:noteLabel];NSTextField *note=field(e[@"note"]?:@"",NSMakeRect(84,350,426,26));[v addSubview:note];
     for(NSUInteger i=0;i<names.count;i++){
         CGFloat x=(i%4)*126,y=310-(i/4)*43;
         NSTextField *l=label(names[i],NSMakeRect(x,y,32,22));l.textColor=NSColor.labelColor;[v addSubview:l];
@@ -286,7 +288,7 @@ static NSString *eventText(NSDictionary *e) {
     NSMutableArray *d=[NSMutableArray array],*u=[NSMutableArray array];NSMutableDictionary *axis=[NSMutableDictionary dictionary];
     for(NSUInteger i=0;i<names.count;i++){if([down[i] state]&&[up[i] state]){self.statusField.stringValue=@"同一事件不能同时按下与松开相同按钮";return;}if([down[i] state])[d addObject:names[i]];if([up[i] state])[u addObject:names[i]];}
     for(int j=0;j<4;j++)if([axes[j] stringValue].length){double n;if(!numericText([axes[j] stringValue],&n)||fabs(n)>100){self.statusField.stringValue=@"摇杆范围为 -100 到 100";return;}axis[@(j).stringValue]=@((int)llround(n*327.67));}
-    [self remember];NSMutableDictionary *event=self.events[(NSUInteger)row];event[@"down"]=d;event[@"up"]=u;event[@"axes"]=axis;
+    [self remember];NSMutableDictionary *event=self.events[(NSUInteger)row];event[@"down"]=d;event[@"up"]=u;event[@"axes"]=axis;if(note.stringValue.length)event[@"note"]=note.stringValue;else[event removeObjectForKey:@"note"];
     [event removeObjectForKey:@"condition"];
     if(condition.indexOfSelectedItem)event[@"condition"]=[@{@"key":@"bow_drawn",@"equals":@(condition.indexOfSelectedItem==1),@"timeoutMs":@(timeout.integerValue),@"onTimeout":timeoutAction.indexOfSelectedItem?@"continue":@"stop",@"skipIfFalse":@(skip.integerValue)} mutableCopy];
     [self.table reloadData];

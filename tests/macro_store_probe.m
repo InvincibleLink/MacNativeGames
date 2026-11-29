@@ -9,7 +9,11 @@ int main(int argc,char **argv){@autoreleasepool{
     copy[@"variant"][@"name"]=@"copy";assert([s.items[1][@"variant"][@"name"] isEqual:original]);
     [s.items addObject:copy];assert([s checkpoint:copy]);NSString *revision=copy[@"variant"][@"revisionId"];
     assert(([[NSFileManager defaultManager] fileExistsAtPath:[s.directory stringByAppendingPathComponent:[NSString stringWithFormat:@"history/%@.json",revision]]]));
+    NSString *builtinRevision=s.items[1][@"variant"][@"revisionId"];
+    s.items[1][@"variant"][@"revisionId"]=@"old-shipped-revision";s.items[1][@"variant"][@"name"]=@"stale-template";assert([s save]);
     MNGMacroStore *loaded=[[MNGMacroStore alloc] initWithDirectory:s.directory];assert([loaded load]);assert(loaded.items.count==s.items.count);
+    assert([loaded.items[1][@"variant"][@"revisionId"] isEqual:builtinRevision]);assert([loaded.items[1][@"variant"][@"name"] isEqual:original]);
+    assert([loaded.items.lastObject[@"variant"][@"name"] isEqual:@"copy"]); /* preset updates must not overwrite a personal fork */
     NSData *before=[NSData dataWithContentsOfFile:[s.directory stringByAppendingPathComponent:@"library.json"]];
     assert(![loaded importData:[@"[123]" dataUsingEncoding:NSUTF8StringEncoding]]);
     assert([before isEqual:[NSData dataWithContentsOfFile:[s.directory stringByAppendingPathComponent:@"library.json"]]]);
@@ -29,6 +33,7 @@ int main(int argc,char **argv){@autoreleasepool{
     assert([noisy[@"variant"][@"timeline"][@"events"][0][@"axes"][@"0"] intValue]==1300);
     noisy[@"variant"][@"input"][@"passthroughAxes"]=[@[@0] mutableCopy];MNGMacroCompiled *passed=[s compile:noisy error:NULL];assert(passed&&!passed.program.owned_axes&&!passed.events[0].axes_mask);
     bad=[MNGMacroStore copyJSON:copy];bad[@"variant"][@"reference"]=@123;assert(![s compile:bad error:NULL]);
+    bad=[MNGMacroStore copyJSON:copy];bad[@"variant"][@"timeline"][@"events"][0][@"note"]=@42;assert(![s compile:bad error:NULL]);
     bad=[MNGMacroStore copyJSON:copy];bad[@"variant"][@"reference"][@"tips"]=[@[@42] mutableCopy];assert(![s compile:bad error:NULL]);
     bad=[MNGMacroStore copyJSON:copy];bad[@"variant"][@"repeat"][@"count"]=@0;bad[@"variant"][@"repeat"][@"mode"]=@"count";
     assert(![s compile:bad error:NULL]);

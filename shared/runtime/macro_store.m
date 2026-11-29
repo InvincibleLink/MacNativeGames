@@ -84,6 +84,7 @@ static BOOL uniqueVariants(NSArray *items){NSMutableSet *seen=[NSMutableSet set]
     if(!failure)for(NSUInteger i=0;i<events.count;i++){
         NSDictionary *row=events[i];
         if(!dictionary(row)||!integer(row[@"at"],UINT64_C(86400000000))||
+           (row[@"note"]&&(![row[@"note"] isKindOfClass:NSString.class]||[row[@"note"] length]>=4096))||
            (row[@"down"]&&!validNames(row[@"down"]))||(row[@"up"]&&!validNames(row[@"up"]))){failure=@"Invalid event time or buttons";break;}
         MacroEvent *e=&compiled.events[i];e->at=[row[@"at"] unsignedLongLongValue];
         e->down=[MNGMacroStore buttonMask:row[@"down"]?:@[]];e->up=[MNGMacroStore buttonMask:row[@"up"]?:@[]];
