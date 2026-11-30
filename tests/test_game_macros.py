@@ -12,6 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 class MacroCore(unittest.TestCase):
     def test_windbomb_action_boundaries(self):
         catalog=json.loads((ROOT / 'games/botw/assets/macros/catalog.json').read_text())
+        windbombs=[i['variant'] for i in catalog if i['macroId']=='windbomb']
+        self.assertEqual([(v['name'],v['timeline']['referenceFps'],v['source']) for v in windbombs], [('30帧·悬崖',30,'builtin'),('60帧·悬崖',60,'builtin')])
         for item in catalog:
             if item['macroId'] not in ('windbomb', 'windbomb-relay'):
                 continue

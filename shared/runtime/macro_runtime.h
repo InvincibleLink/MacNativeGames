@@ -10,6 +10,8 @@ void runtime_macros_suspend(const char *reason) MNG_MACRO_OPTIONAL;
 int runtime_macros_pointer(void) MNG_MACRO_OPTIONAL;
 int runtime_macros_gyro_suppressed(void) MNG_MACRO_OPTIONAL;
 void runtime_macros_show(void) MNG_MACRO_OPTIONAL;
+int runtime_macros_visible(void) MNG_MACRO_OPTIONAL;
+void runtime_macros_set_visible(int visible) MNG_MACRO_OPTIONAL;
 void runtime_macros_frame(uint64_t ns) MNG_MACRO_OPTIONAL;
 double runtime_macros_speed(void) MNG_MACRO_OPTIONAL;
 void runtime_macros_input(uint64_t *buttons,int32_t *lx,int32_t *ly,int32_t *rx,int32_t *ry) MNG_MACRO_OPTIONAL;

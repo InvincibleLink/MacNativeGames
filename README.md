@@ -200,7 +200,7 @@ See [docs/how-it-works.md](docs/how-it-works.md).
 
 Recorded performance experiments, remaining work and comparison methods: [Mac performance follow-ups](docs/performance-followups.md).
 
-BotW has in-game floating macro buttons, input recording, editable timing and independent configuration variants: [usage (Chinese)](docs/game-macros.zh-CN.md) · [design, progress and validation](docs/game-macros-plan.zh-CN.md). Windbomb/TCR presets and slow recording remain experimental.
+BotW has in-game floating macro buttons, input recording, editable timing and independent configuration variants: [usage (Chinese)](docs/game-macros.zh-CN.md) · [design, progress and validation](docs/game-macros-plan.zh-CN.md). Windbomb includes 30/60 FPS ledge configurations; TCR presets and slow recording remain experimental.
 
 Measuring by game state with the Metal performance tools of macOS 27 (`TOTK_STATE_REPORTING=1`, `metal_perf_report.py`): [Metal performance diagnostics](docs/metal-performance-diagnostics.md).
 
@@ -410,7 +410,7 @@ MNG Launcher 和每个游戏**每天最多上报一次**到 [mac-native-games.co
 
 已做的性能实验、待办与对比方法见 [Mac 性能待做](docs/performance-followups.md)。
 
-BotW 已接入半透明悬浮宏按钮、输入录制、单条/批量时序编辑与独立配置版本，见 [使用说明](docs/game-macros.zh-CN.md) 和 [方案、进度及验收](docs/game-macros-plan.zh-CN.md)。风弹、飞雷神预设及慢录仍标为实验能力。
+BotW 已接入半透明悬浮宏按钮、输入录制、单条/批量时序编辑与独立配置版本，见 [使用说明](docs/game-macros.zh-CN.md) 和 [方案、进度及验收](docs/game-macros-plan.zh-CN.md)。风弹提供 30/60 帧悬崖配置；飞雷神预设及慢录仍标为实验能力。
 
 用 macOS 27 的 Metal 性能工具按游戏状态测量（`TOTK_STATE_REPORTING=1`、`metal_perf_report.py`）：见 [Metal 性能诊断](docs/metal-performance-diagnostics.md#macos-27-上的-metal-性能诊断)。
 

@@ -37,6 +37,25 @@ int main(int argc,char **argv){@autoreleasepool{
     bad=[MNGMacroStore copyJSON:copy];bad[@"variant"][@"reference"][@"tips"]=[@[@42] mutableCopy];assert(![s compile:bad error:NULL]);
     bad=[MNGMacroStore copyJSON:copy];bad[@"variant"][@"repeat"][@"count"]=@0;bad[@"variant"][@"repeat"][@"mode"]=@"count";
     assert(![s compile:bad error:NULL]);
+    MNGMacroStore *migration=[[MNGMacroStore alloc] initWithDirectory:[s.directory stringByAppendingPathComponent:@"migration"]];assert([migration load]);
+    NSUInteger shipped=migration.items.count;NSString *canonical=migration.items[1][@"variant"][@"id"];
+    NSMutableDictionary *legacy=[MNGMacroStore copyJSON:migration.items[1]];legacy[@"variant"][@"id"]=@"imported-old";legacy[@"variant"][@"source"]=@"user";legacy[@"variant"][@"name"]=@"30帧·悬崖修正版";legacy[@"variant"][@"repeat"][@"count"]=@7;
+    NSMutableDictionary *retired=[MNGMacroStore copyJSON:legacy];retired[@"variant"][@"id"]=@"30帧·方弹延后实验";retired[@"variant"][@"source"]=@"builtin-experimental";
+    NSMutableDictionary *personal=[MNGMacroStore copyJSON:legacy];personal[@"variant"][@"id"]=@"personal";personal[@"variant"][@"name"]=@"我的风弹";
+    [migration.items addObjectsFromArray:@[legacy,retired,personal]];
+    migration.preferences[@"selected"]=@"imported-old";migration.preferences[@"startupDefault"]=@"30帧·方弹延后实验";
+    migration.preferences[@"pinned"]=[@[@"imported-old",canonical] mutableCopy];migration.preferences[@"variantBindings"]=[@{@"imported-old":[@{@"code":@100,@"flags":@0} mutableCopy]} mutableCopy];assert([migration save]);
+    NSString *migrationFile=[migration.directory stringByAppendingPathComponent:@"library.json"];NSData *migrationBefore=[NSData dataWithContentsOfFile:migrationFile];
+    MNGMacroStore *clean=[[MNGMacroStore alloc] initWithDirectory:migration.directory];assert([clean load]&&clean.items.count==shipped+1);
+    assert([clean.preferences[@"selected"] isEqual:canonical]&&[clean.preferences[@"startupDefault"] isEqual:canonical]);assert([clean.preferences[@"pinned"] count]==1&&clean.preferences[@"variantBindings"][canonical]);
+    assert([clean.items.lastObject[@"variant"][@"name"] isEqual:@"我的风弹"]&&[clean.items.lastObject[@"variant"][@"repeat"][@"count"] intValue]==7);
+    NSString *archiveDir=[clean.directory stringByAppendingPathComponent:@"archive"];NSData *restore=nil;BOOL backedUp=NO;
+    for(NSString *name in [NSFileManager.defaultManager contentsOfDirectoryAtPath:archiveDir error:nil]){NSData *content=[NSData dataWithContentsOfFile:[archiveDir stringByAppendingPathComponent:name]];if([name hasPrefix:@"library-before-"])backedUp=[content isEqual:migrationBefore];else if([name hasPrefix:@"windbomb-legacy-"])restore=content;}
+    assert(backedUp&&restore);NSArray *retiredItems=[NSJSONSerialization JSONObjectWithData:restore options:0 error:nil];assert(retiredItems.count==2&&[retiredItems[0][@"variant"][@"repeat"][@"count"] intValue]==7);
+    assert([clean importData:restore]);MNGMacroStore *restored=[[MNGMacroStore alloc] initWithDirectory:clean.directory];assert([restored load]&&restored.items.count==shipped+3); /* explicitly restored copies stay restored */
+    NSString *blockedDir=[s.directory stringByAppendingPathComponent:@"blocked-migration"];assert([NSFileManager.defaultManager createDirectoryAtPath:blockedDir withIntermediateDirectories:YES attributes:nil error:nil]);
+    NSString *blockedFile=[blockedDir stringByAppendingPathComponent:@"library.json"];assert([migrationBefore writeToFile:blockedFile atomically:YES]);assert([@"blocked" writeToFile:[blockedDir stringByAppendingPathComponent:@"archive"] atomically:YES encoding:NSUTF8StringEncoding error:nil]);
+    MNGMacroStore *blocked=[[MNGMacroStore alloc] initWithDirectory:blockedDir];assert(![blocked load]&&blocked.readOnly);assert([migrationBefore isEqual:[NSData dataWithContentsOfFile:blockedFile]]);
     NSString *file=[s.directory stringByAppendingPathComponent:@"library.json"];
     assert([@"broken" writeToFile:file atomically:YES encoding:NSUTF8StringEncoding error:nil]);
     MNGMacroStore *broken=[[MNGMacroStore alloc] initWithDirectory:s.directory];assert(![broken load]&&broken.readOnly);assert(![broken save]);

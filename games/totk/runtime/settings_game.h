@@ -789,14 +789,20 @@ static void settings_picture_rows(NSMutableArray<TOTKSettingRow *> *rows, int mo
 }
 #endif
 
-static NSArray<TOTKSettingRow *> *settings_rows(void) {
- NSMutableArray<TOTKSettingRow *> *rows=[NSMutableArray array];
 #ifdef GAME_BOTW
+static void settings_macro_rows(NSMutableArray<TOTKSettingRow *> *rows) {
  if(runtime_macros_show){
-  TOTKSettingRow *macros=[TOTKSettingRow new];macros.title=settings_text("快捷操作与录制","Macros and recording");macros.page=SETTINGS_PAGE_INPUT;
+  if(runtime_macros_visible&&runtime_macros_set_visible){TOTKSettingRow *visible=settings_row(settings_text("显示快捷指令悬浮栏","Show macro toolbar"),nil,nil,^int{return runtime_macros_visible();},^(int on){runtime_macros_set_visible(on);});visible.page=SETTINGS_PAGE_INPUT;[rows addObject:visible];}
+  TOTKSettingRow *macros=[TOTKSettingRow new];macros.title=settings_text("快捷指令与录制","Macros and recording");macros.page=SETTINGS_PAGE_INPUT;
   macros.text=^NSString *{return settings_text("多配置版本、循环、录制与时序编辑","Variants, loops, recording and timing editor");};
   macros.buttonTitle=settings_text("打开编辑器…","Open editor…");macros.buttonAction=^{settings_show(0);runtime_macros_show();};[rows addObject:macros];
  }
+}
+#endif
+static NSArray<TOTKSettingRow *> *settings_rows(void) {
+ NSMutableArray<TOTKSettingRow *> *rows=[NSMutableArray array];
+#ifdef GAME_BOTW
+ settings_macro_rows(rows);
 #endif
  /* Display */
  [rows addObject:settings_row(settings_text("性能信息","Overlay"),

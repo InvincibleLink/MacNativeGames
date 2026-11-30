@@ -25,7 +25,7 @@ static BOOL validPreferences(NSDictionary *p){
     if(p[@"pinned"]&&!strings(p[@"pinned"],3))return NO;
     for(NSString *key in @[@"size",@"speedIndex"])if(p[key]&&!integer(p[key],[key isEqual:@"size"]?2:3))return NO;
     for(NSString *key in @[@"x",@"y",@"opacity"]){id value=p[key];if(value&&(![value isKindOfClass:NSNumber.class]||!isfinite([value doubleValue])||[value doubleValue]<0||[value doubleValue]>1))return NO;}
-    for(NSString *key in @[@"collapsed",@"recentEnabled",@"disableGyro",@"holdToRun"])if(p[key]&&!integer(p[key],1))return NO;
+    for(NSString *key in @[@"collapsed",@"paletteHidden",@"recentEnabled",@"disableGyro",@"holdToRun"])if(p[key]&&!integer(p[key],1))return NO;
     if(p[@"padTrigger"]&&!validNames(p[@"padTrigger"]))return NO;
     if(p[@"padBindings"]){if(!dictionary(p[@"padBindings"]))return NO;for(id key in p[@"padBindings"])if(![@[@"palette",@"run",@"stop",@"record",@"previous",@"next"] containsObject:key]||!validNames(p[@"padBindings"][key]))return NO;}
     if(p[@"hiddenBuiltins"]&&!strings(p[@"hiddenBuiltins"],1024))return NO;
@@ -115,11 +115,36 @@ static BOOL uniqueVariants(NSArray *items){NSMutableSet *seen=[NSMutableSet set]
     }
     if(failure){if(error)*error=failure;return nil;}return compiled;
 }
+/* Retire the temporary windbomb choices shipped/imported during calibration.
+   Archive complete snapshots before changing active choices or their bindings. */
+- (NSInteger)archiveLegacyWindbombs:(NSData *)original {
+    NSDictionary *retired=@{@"30帧·方弹延后实验":@"30帧·悬崖实验",@"60帧·方弹延后实验":@"60帧·悬崖实验",@"30帧·手动引爆校准":@"30帧·悬崖实验"};
+    NSMutableDictionary *names=[retired mutableCopy];[names addEntriesFromDictionary:@{@"30帧·悬崖实验":@"30帧·悬崖实验",@"60帧·悬崖实验":@"60帧·悬崖实验",@"30帧·悬崖修正版":@"30帧·悬崖实验",@"60帧·悬崖修正版":@"60帧·悬崖实验"}];
+    NSMutableArray *archive=[NSMutableArray array];NSMutableIndexSet *indexes=[NSMutableIndexSet indexSet];NSMutableDictionary *aliases=[NSMutableDictionary dictionary];
+    for(NSUInteger i=0;i<self.items.count;i++){
+        NSDictionary *item=self.items[i],*v=item[@"variant"];if(![item[@"macroId"] isEqual:@"windbomb"])continue;
+        NSString *target=[v[@"source"] hasPrefix:@"builtin"]?retired[v[@"id"]]:[v[@"source"] isEqual:@"user"]?names[v[@"name"]]:nil;
+        if(!target)continue;
+        NSMutableDictionary *copy=[self.class copyJSON:item];copy[@"variant"][@"source"]=@"user-restored";[archive addObject:copy];[indexes addIndex:i];aliases[v[@"id"]]=target;
+    }
+    if(!archive.count)return 0;
+    NSString *tag=NSUUID.UUID.UUIDString;
+    NSString *backup=[self.directory stringByAppendingPathComponent:[NSString stringWithFormat:@"archive/library-before-windbomb-cleanup-%@.json",tag]];
+    NSString *path=[self.directory stringByAppendingPathComponent:[NSString stringWithFormat:@"archive/windbomb-legacy-%@.json",tag]];
+    if(![self write:original path:backup]||![self write:[self exportItems:archive] path:path])return -1;
+    [self.items removeObjectsAtIndexes:indexes];
+    for(NSString *key in @[@"selected",@"startupDefault"]){NSString *target=aliases[self.preferences[key]?:@""];if(target)self.preferences[key]=target;}
+    if(self.preferences[@"pinned"]){NSMutableArray *pins=[NSMutableArray array];for(NSString *identity in self.preferences[@"pinned"]){NSString *target=aliases[identity]?:identity;if(![pins containsObject:target])[pins addObject:target];}self.preferences[@"pinned"]=pins;}
+    NSMutableDictionary *bindings=self.preferences[@"variantBindings"];
+    for(NSString *identity in aliases){NSString *target=aliases[identity];if(bindings[identity]&&!bindings[target])bindings[target]=bindings[identity];if(![identity isEqual:target])[bindings removeObjectForKey:identity];}
+    return (NSInteger)archive.count;
+}
 - (BOOL)load {
     NSString *path=[self.directory stringByAppendingPathComponent:@"library.json"];
     NSData *data=[NSData dataWithContentsOfFile:path];
     if(!data&&[NSFileManager.defaultManager fileExistsAtPath:path]){self.readOnly=YES;self.lastError=@"Cannot read saved library; original retained";return NO;}
     NSArray *builtins=[NSJSONSerialization JSONObjectWithData:[@(mng_macro_builtin_json) dataUsingEncoding:NSUTF8StringEncoding] options:NSJSONReadingMutableContainers error:nil];
+    NSInteger archived=0;
     if(data){
         NSError *error=nil;id root=data.length<=macroJSONLimit?[NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers error:&error]:nil;
         if(!dictionary(root)||![root[@"schemaVersion"] isEqual:@1]||!array(root[@"items"])||[root[@"items"] count]>1024||!dictionary(root[@"preferences"])||!validPreferences(root[@"preferences"])){
@@ -128,6 +153,7 @@ static BOOL uniqueVariants(NSArray *items){NSMutableSet *seen=[NSMutableSet set]
         for(id item in root[@"items"]){NSString *why=nil;if(![self compile:item error:&why]){self.readOnly=YES;self.lastError=why;return NO;}}
         if(!uniqueVariants(root[@"items"])){self.readOnly=YES;self.lastError=@"Duplicate configuration identities; original retained";return NO;}
         self.items=root[@"items"];self.preferences=root[@"preferences"];
+        archived=[self archiveLegacyWindbombs:data];if(archived<0){self.readOnly=YES;return NO;}
         for(NSDictionary *builtin in builtins){NSString *identity=builtin[@"variant"][@"id"];if([self.preferences[@"hiddenBuiltins"] containsObject:identity])continue;
             NSUInteger index=[self.items indexOfObjectPassingTest:^BOOL(NSDictionary *item,NSUInteger i,BOOL *stop){(void)i;(void)stop;return [item[@"variant"][@"id"] isEqual:identity];}];
             if(index==NSNotFound)[self.items addObject:[self.class copyJSON:builtin]];
@@ -136,6 +162,7 @@ static BOOL uniqueVariants(NSArray *items){NSMutableSet *seen=[NSMutableSet set]
     }else{
         self.items=[builtins mutableCopy];
     }
+    if(archived&&![self save]){self.readOnly=YES;return NO;}
     self.lastError=@"";return YES;
 }
 - (BOOL)write:(NSData *)data path:(NSString *)path {

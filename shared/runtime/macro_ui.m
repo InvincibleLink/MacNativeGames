@@ -381,7 +381,7 @@ static NSString *eventText(NSDictionary *e) {
     (void)sender;if(![self prepare])return;MNGMacroStore *store=self.owner.session.store;
     NSString *identity=self.draft[@"variant"][@"id"];NSUInteger index=[store.items indexOfObjectPassingTest:^BOOL(NSDictionary *obj,NSUInteger i,BOOL *stop){(void)i;(void)stop;return [obj[@"variant"][@"id"] isEqual:identity];}];
     NSMutableDictionary *item=[MNGMacroStore copyJSON:self.draft];
-    if([item[@"variant"][@"source"] hasPrefix:@"builtin"]){item[@"variant"][@"id"]=NSUUID.UUID.UUIDString;item[@"variant"][@"source"]=@"user";index=NSNotFound;}
+    if([item[@"variant"][@"source"] hasPrefix:@"builtin"]){if(index!=NSNotFound&&[item[@"variant"][@"name"] isEqual:store.items[index][@"variant"][@"name"]])item[@"variant"][@"name"]=[item[@"variant"][@"name"] stringByAppendingString:@" · 我的配置"];item[@"variant"][@"id"]=NSUUID.UUID.UUIDString;item[@"variant"][@"source"]=@"user";index=NSNotFound;}
     if(index==NSNotFound){[store.items addObject:item];self.owner.selected=(NSInteger)store.items.count-1;}else store.items[index]=item;
     BOOL ok=[store checkpoint:item];if(ok){self.draft=[MNGMacroStore copyJSON:item];[self.owner rebuild];}
     self.statusField.stringValue=ok?@"已保存独立版本与历史修订":[@"未保存：" stringByAppendingString:store.lastError];
@@ -403,7 +403,7 @@ static NSString *eventText(NSDictionary *e) {
 - (void)variantUp:(id)sender{(void)sender;[self moveVariant:-1];}
 - (void)variantDown:(id)sender{(void)sender;[self moveVariant:1];}
 - (void)duplicate:(id)sender {
-    (void)sender;if(![self prepare])return;NSMutableDictionary *item=[MNGMacroStore copyJSON:self.draft];item[@"variant"][@"id"]=NSUUID.UUID.UUIDString;item[@"variant"][@"name"]=[item[@"variant"][@"name"] stringByAppendingString:@" · 实验副本"];item[@"variant"][@"source"]=@"user";
+    (void)sender;if(![self prepare])return;NSMutableDictionary *item=[MNGMacroStore copyJSON:self.draft];item[@"variant"][@"id"]=NSUUID.UUID.UUIDString;item[@"variant"][@"name"]=[item[@"variant"][@"name"] stringByAppendingString:@" · 副本"];item[@"variant"][@"source"]=@"user";
     [self.owner.session.store.items addObject:item];self.owner.selected=(NSInteger)self.owner.session.store.items.count-1;BOOL ok=[self.owner.session.store checkpoint:item];[self.owner rebuild];[self loadItem:item];if(!ok)self.statusField.stringValue=[@"未保存：" stringByAppendingString:self.owner.session.store.lastError];
 }
 - (void)newMacro:(id)sender {
@@ -495,6 +495,7 @@ static NSString *eventText(NSDictionary *e) {
     CGFloat width=self.collapsed?180:460,height=self.collapsed?42:(self.pinnedItems.count?134:100);
     self.bar=[[MNGMacroBar alloc] initWithFrame:NSMakeRect(0,0,MIN(self.host.bounds.size.width,width*scale),MIN(self.host.bounds.size.height,height*scale))];self.bar.bounds=NSMakeRect(0,0,width,height);self.bar.owner=self;self.bar.wantsLayer=YES;self.bar.layer.cornerRadius=14;
     self.bar.layer.backgroundColor=[NSColor colorWithCalibratedRed:0.035 green:0.07 blue:0.09 alpha:0.94].CGColor;self.bar.alphaValue=[self.session.store.preferences[@"opacity"] doubleValue]?:0.88;
+    self.bar.hidden=[self.session.store.preferences[@"paletteHidden"] boolValue];
     CGFloat x=[self.session.store.preferences[@"x"] doubleValue],y=[self.session.store.preferences[@"y"] doubleValue];self.bar.frameOrigin=NSMakePoint(fmax(0,(self.host.bounds.size.width-self.bar.frame.size.width)*x),fmax(0,(self.host.bounds.size.height-self.bar.frame.size.height)*y));
     self.bar.autoresizingMask=NSViewMaxXMargin|NSViewMaxYMargin;
     if(!self.collapsed){
@@ -518,7 +519,7 @@ static NSString *eventText(NSDictionary *e) {
 - (void)collapse:(id)sender{(void)sender;self.collapsed=!self.collapsed;[self rebuild];[self persist];}
 - (void)edit:(id)sender{(void)sender;[self openEditor];}
 - (void)runPinned:(NSButton *)sender {if(self.editor.superview){self.editor.statusField.stringValue=@"请先保存并关闭编辑器，再执行悬浮按钮。";return;}NSArray *pins=self.pinnedItems;if(sender.tag<0||sender.tag>=(NSInteger)pins.count)return;self.selected=(NSInteger)[self.session.store.items indexOfObjectIdenticalTo:pins[(NSUInteger)sender.tag]];[self rebuild];[self persist];[self run:nil];}
-- (void)refreshPointer{mng_macros_set_pointer((self.paletteHeld||self.editor.superview!=nil)&&self.host.window.isKeyWindow);if(self.pointerChanged)self.pointerChanged();}
+- (void)refreshPointer{mng_macros_set_pointer(((self.paletteHeld&&!self.bar.hidden)||self.editor.superview!=nil)&&self.host.window.isKeyWindow);if(self.pointerChanged)self.pointerChanged();}
 - (void)openEditor {
     if(self.editor.superview)return;[self.session stop:@"编辑中"];
     if(self.session.recording)[self finishRecording];
@@ -587,7 +588,7 @@ static NSString *eventText(NSDictionary *e) {
     NSDictionary *defaults=@{@"palette":@98,@"run":@100,@"stop":@101,@"record":@109,@"previous":@103,@"next":@111};NSDictionary *bindings=self.session.store.preferences[@"bindings"];
     uint64_t flags=event.modifierFlags&(NSEventModifierFlagShift|NSEventModifierFlagControl|NSEventModifierFlagOption|NSEventModifierFlagCommand);
     for(NSString *action in defaults){NSDictionary *binding=bindings[action];unsigned key=binding?[binding[@"code"] unsignedIntValue]:[defaults[action] unsignedIntValue];uint64_t modifiers=[binding[@"flags"] unsignedLongLongValue];
-        if(code==key&&flags==modifiers){[self.consumed addIndex:code];if(event.isARepeat)return nil;if([action isEqual:@"palette"]){if(self.session.recording)[self finishRecording];runtime_input_clear_window();self.paletteKey=code;self.paletteHeld=YES;[self refreshPointer];}else{[self perform:action];if([action isEqual:@"run"]&&[self.session.store.preferences[@"holdToRun"] boolValue]){self.heldRunKey=code;self.holdingRun=YES;}}return nil;}
+        if(code==key&&flags==modifiers){[self.consumed addIndex:code];if(event.isARepeat)return nil;if([action isEqual:@"palette"]){if(self.bar.hidden)return nil;if(self.session.recording)[self finishRecording];runtime_input_clear_window();self.paletteKey=code;self.paletteHeld=YES;[self refreshPointer];}else{[self perform:action];if([action isEqual:@"run"]&&[self.session.store.preferences[@"holdToRun"] boolValue]){self.heldRunKey=code;self.holdingRun=YES;}}return nil;}
     }
     for(NSString *identity in self.session.store.preferences[@"variantBindings"]){NSDictionary *binding=self.session.store.preferences[@"variantBindings"][identity];if([binding[@"code"] unsignedIntValue]!=code||[binding[@"flags"] unsignedLongLongValue]!=flags)continue;[self.consumed addIndex:code];if(event.isARepeat)return nil;
         if(self.editor.superview){self.editor.statusField.stringValue=@"请先保存并关闭编辑器，再直接执行其他配置。";return nil;}
@@ -631,6 +632,11 @@ void mng_macros_create_ui(MNGMacroSession *session,void *host,void(*pointer_chan
     [NSWorkspace.sharedWorkspace.notificationCenter addObserverForName:NSWorkspaceWillSleepNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){(void)note;runtime_macros_suspend("sleep");[macroUI refreshPointer];}];
 }
 void mng_macros_open_editor(void){[macroUI openEditor];}
+int runtime_macros_visible(void){return macroUI&&![macroUI.session.store.preferences[@"paletteHidden"] boolValue];}
+void runtime_macros_set_visible(int visible){
+    void (^apply)(void)=^{if(!macroUI)return;macroUI.session.store.preferences[@"paletteHidden"]=@(!visible);macroUI.paletteHeld=NO;macroUI.bar.hidden=!visible;[macroUI refreshPointer];[macroUI persist];};
+    if(NSThread.isMainThread)apply();else dispatch_async(dispatch_get_main_queue(),apply);
+}
 BOOL mng_macros_ui_command(NSString *command) {
     if([command hasPrefix:@"snapshot "]){NSString *directory=[command substringFromIndex:9];[NSFileManager.defaultManager createDirectoryAtPath:directory withIntermediateDirectories:YES attributes:nil error:nil];
         for(NSView *view in macroUI.editor.superview?@[macroUI.bar,macroUI.editor]:@[macroUI.bar]){[view layoutSubtreeIfNeeded];[view displayIfNeeded];NSBitmapImageRep *bitmap=[view bitmapImageRepForCachingDisplayInRect:view.bounds];[view cacheDisplayInRect:view.bounds toBitmapImageRep:bitmap];NSString *path=[directory stringByAppendingPathComponent:view==macroUI.bar?@"palette.png":@"editor.png"];BOOL ok=[[bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:path atomically:YES];fprintf(stderr,"[macros-ui] %s %s\n",path.UTF8String,ok?"written":"FAILED");}return YES;}

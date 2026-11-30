@@ -6,6 +6,12 @@
 #include "../games/totk/third_party/d2r_gfx/gfx/nvn/fps_overlay.h"
 #include "../games/totk/third_party/d2r_gfx/gfx/nvn/mfx_target.h"
 #include <assert.h>
+#ifdef GAME_BOTW
+static int fakeMacroVisible=1;
+void runtime_macros_show(void) {}
+int runtime_macros_visible(void){return fakeMacroVisible;}
+void runtime_macros_set_visible(int on){fakeMacroVisible=!!on;}
+#endif
 
 /* The probe's game window: real (AppKit lays it out, draws it and routes the probe's events), never seen (user 2026-11-03:
    test windows must not show): fully transparent, no shadow, and the mouse goes through it to whatever is below. */
@@ -1372,6 +1378,12 @@ int main(int argc, const char **argv) { @autoreleasepool {
         /* Exercise production row construction without NSApplication, a game,
            a window, or GPU work. Unsupported settings must not be offered. */
         setenv("TOTK_UI_LANG","en",1);fakeVrEnabled=fakeVrManaged=1;
+#ifdef GAME_BOTW
+        NSMutableArray<TOTKSettingRow *> *macroRows=[NSMutableArray array];settings_macro_rows(macroRows);assert(macroRows.count==2);
+        TOTKSettingRow *toolbar=macroRows[0];assert([toolbar.title isEqual:@"Show macro toolbar"]&&toolbar.page==SETTINGS_PAGE_INPUT&&toolbar.get()==1);
+        toolbar.set(0);assert(!fakeMacroVisible&&toolbar.get()==0);toolbar.set(1);assert(fakeMacroVisible);
+        assert(macroRows[1].buttonAction); /* the editor remains reachable after hiding the entry */
+#endif
         NSMutableArray<TOTKSettingRow *> *rows=[NSMutableArray array];settings_vr_rows(rows);
         NSMutableDictionary<NSString *,TOTKSettingRow *> *byTitle=[NSMutableDictionary dictionary];
         for(TOTKSettingRow *r in rows)byTitle[r.title]=r;

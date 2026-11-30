@@ -16,7 +16,12 @@ int main(int argc,char **argv){@autoreleasepool{
     NSWindow *w=[[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,1280,800) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
     w.alphaValue=0;w.ignoresMouseEvents=YES;w.hasShadow=NO;[w orderFront:nil];
     runtime_macros_attach((__bridge void *)w.contentView,pointer_changed);assert(macroUI.session.store.items.count>=5);
+    assert(runtime_macros_visible());runtime_macros_set_visible(0);assert(!runtime_macros_visible()&&macroUI.bar.hidden);
+    [macroUI rebuild];assert(macroUI.bar.hidden); /* rebuilding, collapsing or switching variants must not reveal it */
+    NSEvent *hiddenF7=[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:w.windowNumber context:nil characters:@"" charactersIgnoringModifiers:@"" isARepeat:NO keyCode:98];assert(![macroUI event:hiddenF7]&&!macroUI.paletteHeld);
+    MNGMacroStore *hidden=[[MNGMacroStore alloc] initWithDirectory:macroUI.session.store.directory];assert([hidden load]&&[hidden.preferences[@"paletteHidden"] boolValue]);
     [macroUI openEditor];assert(macroUI.editor.superview);assert(macroUI.editor.table.numberOfRows>0);
+    assert(macroUI.bar.hidden);[macroUI closeEditor];runtime_macros_set_visible(1);assert(runtime_macros_visible()&&!macroUI.bar.hidden);[macroUI openEditor];
     MNGMacroEditor *editor=macroUI.editor;
     uint64_t before=[editor.events[1][@"at"] unsignedLongLongValue];
     [editor setGaps:[NSIndexSet indexSetWithIndex:1] value:5 mode:0];assert([editor.events[1][@"at"] unsignedLongLongValue]==5);
