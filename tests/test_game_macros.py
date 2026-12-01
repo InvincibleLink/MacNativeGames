@@ -24,6 +24,8 @@ class MacroCore(unittest.TestCase):
                 self.assertEqual(v['repeat']['count'],1)
                 held=set();menu_switches=[];l_presses=0
                 for event in events:
+                    if item['macroId'] in ('windbomb','windbomb-relay') and 'UP' in event.get('up',[]):
+                        self.assertFalse(held & {'ZR','ZL'}, 'release switching shoulders before closing the rune menu')
                     held.difference_update(event.get('up', []));held.update(event.get('down', []))
                     if 'L' in event.get('down', []):
                         l_presses+=1;self.assertNotIn('UP',held)

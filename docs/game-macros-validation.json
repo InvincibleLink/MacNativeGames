@@ -90,5 +90,117 @@
     "Window game image visually confirmed in Hyrule Castle; AppKit components captured independently.",
     "These are input/recording acceptance runs, not windbomb or TCR success-rate measurements.",
     "Physical controller, OS keyboard shortcuts and fullscreen mouse capture require separate acceptance."
+  ],
+  "followups": [
+    {
+      "date": "2026-12-01",
+      "runtimeCommit": "caad58c4",
+      "automaticTests": {
+        "count": 4,
+        "passed": true,
+        "nativeAppKit": true,
+        "sanitizers": [
+          "address",
+          "undefined"
+        ],
+        "simulatedSamplingHz": [
+          30,
+          60,
+          120
+        ]
+      },
+      "packagedInputCase": {
+        "fps": 30,
+        "mfx": "0",
+        "gui": false,
+        "source_commit": "caad58c",
+        "save_load_started": true,
+        "world_ready": true,
+        "exit_code": 0,
+        "seconds": 221.7,
+        "input_trace_lines": 205,
+        "observed_input_epoch_hz": 30.0,
+        "slow_recording_ratios": [
+          0.24999950075585564,
+          0.24999945238692026,
+          0.2500001383894896
+        ],
+        "speed_restored": true,
+        "slow_speed_observed": true,
+        "trial_has_output_trace": true,
+        "ui_snapshots_present": true,
+        "user_profile_unchanged": true
+      },
+      "techniqueChecks": {
+        "runeMenuRoundToCubeByZR": true,
+        "runeMenuCubeToRoundByZL": true,
+        "windbombSuccess": false,
+        "tcrSuccess": null,
+        "relaySuccess": null
+      },
+      "notes": [
+        "Observed actual rune selection and a failed windbomb attempt in the loaded Hyrule Castle rooftop scene on a private save copy.",
+        "Longer rune menus with shoulder release contained inside the menu removed the final shield effect, but did not yet produce a successful launch.",
+        "Technique failure remains open; input completion is not a success judgment."
+      ],
+      "recipeRevision": "builtin-2026-12-01-pulses-2",
+      "techniqueAttempts": [
+        {
+          "setup": "raw pulse conversion plus initial shield",
+          "runtimeCommit": "caad58c",
+          "privateCatalogOverride": false,
+          "fps": 30,
+          "windbombSuccess": false,
+          "userProfileUnchanged": true
+        },
+        {
+          "setup": "400ms menus plus initial shield",
+          "runtimeCommit": "caad58c",
+          "privateCatalogOverride": true,
+          "fps": 30,
+          "windbombSuccess": false,
+          "userProfileUnchanged": true
+        },
+        {
+          "setup": "400ms menus without initial shield",
+          "runtimeCommit": "caad58c",
+          "privateCatalogOverride": true,
+          "fps": 30,
+          "windbombSuccess": false,
+          "userProfileUnchanged": true
+        },
+        {
+          "setup": "800ms menus and separated post-menu actions",
+          "runtimeCommit": "caad58c",
+          "privateCatalogOverride": true,
+          "fps": 30,
+          "windbombSuccess": false,
+          "userProfileUnchanged": true
+        },
+        {
+          "setup": "earlier first bomb and bow",
+          "runtimeCommit": "caad58c",
+          "privateCatalogOverride": true,
+          "fps": 30,
+          "windbombSuccess": false,
+          "userProfileUnchanged": true
+        },
+        {
+          "setup": "immediate first bomb and delayed second bomb",
+          "runtimeCommit": "caad58c",
+          "privateCatalogOverride": true,
+          "fps": 30,
+          "windbombSuccess": false,
+          "userProfileUnchanged": true
+        }
+      ],
+      "rejectedAttempts": [
+        {
+          "setup": "edge and heading preparation",
+          "reason": "Havok player position never initialized consistently with world matrix; no macro attempt executed.",
+          "userProfileUnchanged": true
+        }
+      ]
+    }
   ]
 }

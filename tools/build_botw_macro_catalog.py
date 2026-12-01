@@ -48,7 +48,7 @@ def build_catalog(existing, recipes):
         axes = sorted({int(k) for a in recipe.get('axes', []) for k in a['values']})
         for version in recipe['variants']:
             catalog.append(dict(schemaVersion=1, macroId=recipe['macroId'], name=recipe['name'], gameId='botw', variant=dict(
-                id=version['id'], name=version['name'], buttonTitle=version['buttonTitle'], revisionId='builtin-2026-12-01-pulses-1', source='builtin',
+                id=version['id'], name=version['name'], buttonTitle=version['buttonTitle'], revisionId='builtin-2026-12-01-pulses-2', source='builtin',
                 reference=dict(gameVersions=['1.6.0', '1.9.0'], scene=recipe['scene'], tips=recipe['tips'], sources=recipe['sources']),
                 timeline=dict(unit='microsecond', referenceFps=version.get('referenceFps', 30), duration=events[-1]['at']+100000, events=events),
                 input=dict(policy='takeover', ownedButtons=owned, ownedAxes=axes),

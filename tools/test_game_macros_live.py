@@ -45,6 +45,7 @@ def main():
     ap.add_argument('--mfx', choices=('0', 'interp'), default='0')
     ap.add_argument('--gui', action='store_true', help='launch the app executable for manual keyboard/window acceptance')
     ap.add_argument('--hold-seconds', type=int, default=0, help='leave the editor open before closing (for manual acceptance)')
+    ap.add_argument('--technique', choices=('windbomb',), help='capture a windbomb attempt on the private save; judge the images manually')
     args = ap.parse_args()
     if not 0 <= args.hold_seconds <= 180:
         ap.error('--hold-seconds must be 0..180')
@@ -132,6 +133,20 @@ def main():
                 time.sleep(1)
                 send(f'wshot {work / "window-game.png"}', f'macro snapshot {work / "ui"}', 'macro status')
                 time.sleep(1)
+                if args.technique:
+                    # This only observes the current save's setup. Completion of
+                    # the input sequence must never be reported as trick success.
+                    send('macro hide')
+                    time.sleep(2)
+                    send('survey pos technique_before', 'macro select 30帧·悬崖实验', 'macro run')
+                    for index, delay in enumerate((0.55, 0.35, 0.35, 0.3, 0.4, 0.4, 0.7)):
+                        time.sleep(delay)
+                        send(f'wshot {work / ("technique-"+str(index)+".png")}',
+                             f'survey pos technique_{index}', 'macro status')
+                    time.sleep(1)
+                    report['technique_attempt'] = args.technique
+                    report['technique_success'] = None
+                    report['technique_judgment'] = 'Manual image and position review required; no automatic success claim.'
                 wait_for(lambda text: False, args.hold_seconds)
                 send('macro hide', 'close')
                 game.wait(timeout=20)
