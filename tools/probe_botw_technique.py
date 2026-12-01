@@ -29,6 +29,7 @@ def main():
     parser.add_argument('--fps', type=int, choices=(30, 60), default=30)
     parser.add_argument('--hold-seconds', type=int, default=0)
     parser.add_argument('--prepare', type=Path, help='private-session commands; pause <seconds> is interpreted by this script')
+    parser.add_argument('--wait-for-start', action='store_true', help='allow up to 10 minutes to prepare the private scene, then create <probe>/start')
     args = parser.parse_args()
     if not 0 <= args.hold_seconds <= 180:
         parser.error('hold-seconds must be 0..180')
@@ -72,6 +73,7 @@ def main():
             TOTK_ASSUME_FOCUS='1', TOTK_IGNORE_USER_INPUT='1', TOTK_RUMBLE='0', TOTK_GYRO='0',
             TOTK_MACRO_TRACE='1', TOTK_MFX='0', TOTK_SURVEY='1', TOTK_UNCAPPED_HZ=str(args.fps),
             TOTK_WINDOW_SIZE='960x540', TOTK_WINDOW_FLOAT='1', TOTK_ASHOT_WIDTH='960', TOTK_DSU='0',
+            TOTK_GPU_ALLOW_SUBMIT='1', TOTK_GPU_WIDEN='1', TOTK_GPU_BLOCKRT='1', TOTK_GPU_MIDCLEAR='1',
             TOTK_CLOUD_SAVE_DIR='0', TOTK_SOURCE_COMMIT=info.get('MNGSourceCommit', 'unknown'))
         for key in ('DM_SAVE', 'DM_SAVE_device', 'TOTK_CLOUD_SAVE_FOLDER', 'TOTK_VR_CONTROL'):
             env.pop(key, None)
@@ -103,6 +105,14 @@ def main():
                 time.sleep(12)
                 send('macro hide', 'survey pose before', f'wshot {work / "before.png"}')
                 time.sleep(1)
+                if args.wait_for_start:
+                    print(f'Private scene ready; create {work / "start"} after preparing it.', flush=True)
+                    deadline = time.monotonic() + 600
+                    while game.poll() is None and not (work / 'start').exists() and time.monotonic() < deadline:
+                        send('survey pos preparing')
+                        time.sleep(1)
+                    if game.poll() is not None or not (work / 'start').exists():
+                        raise RuntimeError('private scene preparation timed out; no attempt executed')
                 if args.prepare:
                     for line in args.prepare.read_text().splitlines():
                         if line.startswith('pause '):
@@ -140,6 +150,9 @@ def main():
             report['frameCount'] = len(list(work.glob('[abc]-*.png')))
             report['inputStates'] = [json.loads(line.split('[macros] ', 1)[1]) for line in textlog().splitlines()
                                      if line.startswith('[macros] {')]
+            if not report.get('error') and (not report['inputStates'] or
+                    report['inputStates'][-1].get('reason') != 'completed' or '[macro-input]' not in textlog()):
+                report['error'] = 'macro did not complete a sampled input sequence; this is not a trick attempt'
             (work / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
             print(json.dumps(report, ensure_ascii=False, indent=2), flush=True)
     return int(bool(report.get('error')) or not report['userProfileUnchanged'] or report.get('exitCode') != 0)
