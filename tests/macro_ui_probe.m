@@ -6,16 +6,23 @@
 #include "../shared/runtime/macro_ui.m"
 static uint64_t fakeNS=1000000000;
 uint64_t runtime_now_ns(void){return fakeNS;}
-void runtime_input_clear_window(void){}
+static unsigned clearCalls;
+void runtime_input_clear_window(void){clearCalls++;}
 void runtime_gamepad_text_capture(int on){(void)on;}
 uint8_t *runtime_module_base(const char *name){(void)name;return NULL;}
 static void pointer_changed(void){}
+static void presetButtons(NSView *view,NSMutableArray *result){if([view isKindOfClass:NSButton.class]&&[(NSButton *)view action]==@selector(runPreset:))[result addObject:view];for(NSView *child in view.subviews)presetButtons(child,result);}
+static void snapshot(NSView *view,NSString *path){[view layoutSubtreeIfNeeded];[view displayIfNeeded];[CATransaction flush];[NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];NSBitmapImageRep *bitmap=[view bitmapImageRepForCachingDisplayInRect:view.bounds];[view cacheDisplayInRect:view.bounds toBitmapImageRep:bitmap];assert([[bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:path atomically:YES]);}
 int main(int argc,char **argv){@autoreleasepool{
     assert(argc>=2);[NSApplication sharedApplication];[NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
     NSString *controls=[@(argv[1]) stringByAppendingPathComponent:@"controls.txt"];setenv("TOTK_CONTROLS",controls.UTF8String,1);
     NSWindow *w=[[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,1280,800) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
     w.alphaValue=0;w.ignoresMouseEvents=YES;w.hasShadow=NO;[w orderFront:nil];
     runtime_macros_attach((__bridge void *)w.contentView,pointer_changed);assert(macroUI.session.store.items.count>=5);
+    NSMutableArray *direct=[NSMutableArray array];presetButtons(macroUI.bar,direct);assert(direct.count==macroUI.session.store.items.count);assert(!macroUI.variants&&!macroUI.speeds&&!macroUI.toolsExpanded);
+    snapshot(macroUI.bar,@"/tmp/mng-macro-buttons.png");[direct[0] performClick:nil];assert([macroUI.session.statistics[@"status"] intValue]==MACRO_RUNNING);[macroUI stop:nil];macroUI.selected=0;[macroUI rebuild];
+    [macroUI collapse:nil];assert(macroUI.toolsExpanded&&macroUI.variants&&macroUI.speeds);snapshot(macroUI.bar,@"/tmp/mng-macro-tools.png");[macroUI collapse:nil];assert(!macroUI.variants&&!macroUI.speeds);
+    unsigned beforePalette=clearCalls;NSEvent *f7=[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:w.windowNumber context:nil characters:@"" charactersIgnoringModifiers:@"" isARepeat:NO keyCode:98];assert(![macroUI event:f7]&&clearCalls==beforePalette); /* keep already-held preparation input */
     assert(runtime_macros_visible());runtime_macros_set_visible(0);assert(!runtime_macros_visible()&&macroUI.bar.hidden);
     [macroUI rebuild];assert(macroUI.bar.hidden); /* rebuilding, collapsing or switching variants must not reveal it */
     NSEvent *hiddenF7=[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:w.windowNumber context:nil characters:@"" charactersIgnoringModifiers:@"" isARepeat:NO keyCode:98];assert(![macroUI event:hiddenF7]&&!macroUI.paletteHeld);

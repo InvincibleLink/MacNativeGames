@@ -3,7 +3,19 @@
 #include <assert.h>
 int main(int argc,char **argv){@autoreleasepool{
     assert(argc==2);MNGMacroStore *s=[[MNGMacroStore alloc] initWithDirectory:@(argv[1])];assert([s load]);assert(s.items.count>=5);
-    for(NSDictionary *item in s.items){NSString *error=nil;assert([s compile:item error:&error]);}
+    for(NSDictionary *item in s.items){NSString *error=nil;MNGMacroCompiled *compiled=[s compile:item error:&error];assert(compiled);
+        /* Hardware recipes overlap holds. At ordinary game sample rates every
+           button pulse must still be observed, even if independent edges share
+           a sample. A no-op assertion over JSON timing cannot catch this. */
+        for(int hz=30;hz<=120;hz*=2){MacroProgram p=compiled.program;p.repeat=1;MacroEngine engine={0};assert(macro_engine_start(&engine,&p));
+            unsigned expected[16]={0},observed[16]={0};for(size_t j=0;j<p.count;j++)for(int b=0;b<16;b++)if(p.events[j].down&(UINT64_C(1)<<b))expected[b]++;
+            uint64_t previous=0;MacroInput live={0};if([item[@"macroId"] isEqual:@"tcr"]){live.buttons=UINT64_C(1)<<8;live.axes[1]=-20000;}
+            for(uint64_t epoch=0;epoch<2000&&engine.status==MACRO_RUNNING;epoch++){MacroInput out=macro_engine_read(&engine,epoch*UINT64_C(1000000000)/(unsigned)hz,epoch,live,0,0);
+                uint64_t buttons=out.buttons&p.owned_buttons;for(int b=0;b<16;b++)if((buttons&~previous)&(UINT64_C(1)<<b))observed[b]++;previous=buttons;
+                if([item[@"macroId"] isEqual:@"tcr"])assert((out.buttons&live.buttons)&&out.axes[1]==live.axes[1]);}
+            assert(engine.status==MACRO_COMPLETED);for(int b=0;b<16;b++)assert(observed[b]==expected[b]);macro_engine_dispose(&engine);
+        }
+    }
     NSMutableDictionary *copy=[MNGMacroStore copyJSON:s.items[1]];NSString *original=s.items[1][@"variant"][@"name"];
     copy[@"variant"][@"id"]=@"copy-test";
     copy[@"variant"][@"name"]=@"copy";assert([s.items[1][@"variant"][@"name"] isEqual:original]);

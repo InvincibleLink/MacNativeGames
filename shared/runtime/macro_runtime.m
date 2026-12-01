@@ -75,7 +75,7 @@ static NSDictionary *inputObject(MacroInput in) {
     snapshot[@"runId"]=NSUUID.UUID.UUIDString;snapshot[@"contentSHA256"]=@(hex);
     self.runningItem=[MNGMacroStore copyJSON:snapshot];trialSaved=NO;
     atomic_store(&busy,1);
-    self.message=reference&&fps&&fabs(fps-reference)>reference*0.15?[NSString stringWithFormat:@"已执行 · 参考 %.0f FPS，当前约 %.0f FPS，允许试错",reference,fps]:@"正在执行";
+    self.message=[snapshot[@"variant"][@"timeline"][@"unit"] isEqual:@"input_frame"]&&reference&&fps&&fabs(fps-reference)>reference*0.15?[NSString stringWithFormat:@"已执行 · 参考 %.0f FPS，当前约 %.0f FPS，允许试错",reference,fps]:@"正在执行";
     return YES;
 }
 - (void)stop:(NSString *)reason {
@@ -167,7 +167,8 @@ static NSDictionary *inputObject(MacroInput in) {
         NSString *path=[self.store.directory stringByAppendingPathComponent:[NSString stringWithFormat:@"trials/%@.json",NSUUID.UUID.UUIDString]];
         [NSFileManager.defaultManager createDirectoryAtPath:path.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
         NSError *error=nil;BOOL saved=[[NSJSONSerialization dataWithJSONObject:trial options:NSJSONWritingPrettyPrinted error:nil] writeToFile:path options:NSDataWritingAtomic error:&error];
-        self.message=saved?([stats[@"status"] intValue]==MACRO_COMPLETED?@"执行完成（技巧结果可手动标记）":[NSString stringWithFormat:@"已停止：%@",stats[@"reason"]]):[@"试跑已结束，记录未保存：" stringByAppendingString:error.localizedDescription?:@"写入失败"];
+        NSString *reason=@{@"stopped":@"手动停止",@"manual takeover":@"真人输入接管",@"input interval was not sampled":@"按下与松开未被分别采样",@"condition timeout":@"等待条件超时",@"condition unknown":@"状态不可读",@"focus lost":@"窗口失焦",@"input captured":@"设置或文字输入接管"}[stats[@"reason"]]?:stats[@"reason"];
+        self.message=saved?([stats[@"status"] intValue]==MACRO_COMPLETED?@"执行完成（技巧结果可手动标记）":[NSString stringWithFormat:@"已停止：%@",reason]):[@"试跑已结束，记录未保存：" stringByAppendingString:error.localizedDescription?:@"写入失败"];
     }
 }
 @end

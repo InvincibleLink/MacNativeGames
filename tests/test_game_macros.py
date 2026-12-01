@@ -10,31 +10,39 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 class MacroCore(unittest.TestCase):
-    def test_windbomb_action_boundaries(self):
+    def test_technique_action_contexts(self):
         catalog=json.loads((ROOT / 'games/botw/assets/macros/catalog.json').read_text())
         windbombs=[i['variant'] for i in catalog if i['macroId']=='windbomb']
-        self.assertEqual([(v['name'],v['timeline']['referenceFps'],v['source']) for v in windbombs], [('30帧·悬崖',30,'builtin'),('60帧·悬崖',60,'builtin')])
+        self.assertEqual([v['name'] for v in windbombs], ['30帧·悬崖','60帧·悬崖'])
         for item in catalog:
-            if item['macroId'] not in ('windbomb', 'windbomb-relay'):
+            if item['macroId'] not in ('windbomb','tcr','windbomb-relay'):
                 continue
             with self.subTest(variant=item['variant']['id']):
-                timeline=item['variant']['timeline'];events=timeline['events'];fps=timeline['referenceFps']
-                manual='手动引爆' in item['variant']['id']
-                presses=[e for e in events if 'L' in e.get('down', [])]
-                self.assertEqual(len(presses), 2 if manual else 3)
-                bow=next(e for e in events if 'ZR' in e.get('down', []))
-                self.assertLessEqual((bow['at']-presses[0]['at'])/fps, 1/30+1e-9)
-                closed=None;held=set()
+                v=item['variant'];events=v['timeline']['events']
+                self.assertEqual(v['timeline']['unit'],'microsecond')
+                self.assertTrue(v['reference']['sources'])
+                self.assertEqual(v['repeat']['count'],1)
+                held=set();menu_switches=[];l_presses=0
                 for event in events:
-                    if 'UP' in event.get('up', []):
-                        closed=event['at']
                     held.difference_update(event.get('up', []));held.update(event.get('down', []))
                     if 'L' in event.get('down', []):
-                        self.assertNotIn('UP', held)
-                        if closed is not None:
-                            self.assertGreaterEqual((event['at']-closed)/fps, 2/30-1e-9)
+                        l_presses+=1;self.assertNotIn('UP',held)
+                    if 'UP' in held:
+                        menu_switches.extend(b for b in event.get('down',[]) if b in ('ZR','ZL'))
                 self.assertFalse(held)
-                self.assertTrue(all(e.get('note') for e in events))
+                if item['macroId'] in ('windbomb','windbomb-relay'):
+                    self.assertEqual(l_presses,3)
+                    self.assertEqual(menu_switches,['ZR','ZL'])
+                    self.assertFalse(any('2' in e.get('axes',{}) for e in events))
+                if item['macroId']=='windbomb':
+                    self.assertEqual(next(e['at'] for e in events if e.get('axes',{}).get('1')==0),750000)
+                if item['macroId']=='tcr':
+                    self.assertTrue(any(set(e.get('down',[])) >= {'ZR','Y'} for e in events))
+                    self.assertNotIn('ZL',v['input']['ownedButtons'])
+                    self.assertEqual(v['input']['ownedAxes'],[])
+                if item['macroId']=='windbomb-relay':
+                    self.assertFalse(any('X' in e.get('down',[]) for e in events))
+                    self.assertGreater(v['timeline']['duration'],3500000)
 
     @unittest.skipUnless(sys.platform == 'darwin', 'AppKit requires macOS')
     def test_actual_appkit_editor_and_input_session(self):

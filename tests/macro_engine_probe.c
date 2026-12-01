@@ -28,6 +28,12 @@ int main(void) {
     program.events=fast; program.owned_axes=0;
     assert(macro_engine_start(&e,&program)); macro_engine_read(&e,0,0,(MacroInput){0},0,0);
     macro_engine_read(&e,10,3,(MacroInput){0},0,0); assert(e.status==MACRO_FAILED);
+    MacroEvent independent[]={{.at=0,.down=1},{.at=10,.down=2},{.at=12,.up=1},{.at=30,.up=2}};
+    MacroProgram overlap={.events=independent,.count=4,.duration=50,.repeat=1,.owned_buttons=3,.clock=MACRO_MICROSECONDS};
+    assert(macro_engine_start(&e,&overlap));out=macro_engine_read(&e,0,0,(MacroInput){0},0,0);assert(out.buttons==1);
+    out=macro_engine_read(&e,15000,1,(MacroInput){0},0,0);assert(out.buttons==2&&e.status==MACRO_RUNNING&&e.cursor==3);
+    assert(macro_engine_read(&e,19000,1,(MacroInput){0},0,0).buttons==2&&e.cursor==3);
+    macro_engine_read(&e,35000,2,(MacroInput){0},0,0);macro_engine_read(&e,50000,3,(MacroInput){0},0,0);assert(e.status==MACRO_COMPLETED);
     MacroEvent late[]={{.at=2,.down=1}};MacroProgram lateProgram=program;lateProgram.events=late;lateProgram.count=1;
     assert(macro_engine_start(&e,&lateProgram));macro_engine_read(&e,0,0,(MacroInput){0},0,0);
     out=macro_engine_read(&e,10,5,(MacroInput){0},0,0);assert(e.status==MACRO_FAILED&&!out.buttons); /* do not hide the final press in completion */

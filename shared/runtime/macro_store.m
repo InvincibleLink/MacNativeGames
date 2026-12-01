@@ -25,7 +25,7 @@ static BOOL validPreferences(NSDictionary *p){
     if(p[@"pinned"]&&!strings(p[@"pinned"],3))return NO;
     for(NSString *key in @[@"size",@"speedIndex"])if(p[key]&&!integer(p[key],[key isEqual:@"size"]?2:3))return NO;
     for(NSString *key in @[@"x",@"y",@"opacity"]){id value=p[key];if(value&&(![value isKindOfClass:NSNumber.class]||!isfinite([value doubleValue])||[value doubleValue]<0||[value doubleValue]>1))return NO;}
-    for(NSString *key in @[@"collapsed",@"paletteHidden",@"recentEnabled",@"disableGyro",@"holdToRun"])if(p[key]&&!integer(p[key],1))return NO;
+    for(NSString *key in @[@"collapsed",@"toolsExpanded",@"paletteHidden",@"recentEnabled",@"disableGyro",@"holdToRun"])if(p[key]&&!integer(p[key],1))return NO;
     if(p[@"padTrigger"]&&!validNames(p[@"padTrigger"]))return NO;
     if(p[@"padBindings"]){if(!dictionary(p[@"padBindings"]))return NO;for(id key in p[@"padBindings"])if(![@[@"palette",@"run",@"stop",@"record",@"previous",@"next"] containsObject:key]||!validNames(p[@"padBindings"][key]))return NO;}
     if(p[@"hiddenBuiltins"]&&!strings(p[@"hiddenBuiltins"],1024))return NO;
@@ -58,7 +58,7 @@ static BOOL uniqueVariants(NSArray *items){NSMutableSet *seen=[NSMutableSet set]
     NSDictionary *v=failure?nil:item[@"variant"], *t=dictionary(v[@"timeline"])?v[@"timeline"]:nil;
     NSDictionary *input=dictionary(v[@"input"])?v[@"input"]:nil, *repeat=dictionary(v[@"repeat"])?v[@"repeat"]:nil;
     if(!failure){id ref=v[@"reference"];
-        if((item[@"name"]&&!string(item[@"name"]))||(v[@"revisionId"]&&!string(v[@"revisionId"]))||(v[@"source"]&&!string(v[@"source"]))||(v[@"enhanced"]&&!integer(v[@"enhanced"],1))||
+        if((item[@"name"]&&!string(item[@"name"]))||(v[@"buttonTitle"]&&!string(v[@"buttonTitle"]))||(v[@"revisionId"]&&!string(v[@"revisionId"]))||(v[@"source"]&&!string(v[@"source"]))||(v[@"enhanced"]&&!integer(v[@"enhanced"],1))||
            (ref&&(!dictionary(ref)||(ref[@"tips"]&&!strings(ref[@"tips"],64))||(ref[@"gameVersions"]&&!strings(ref[@"gameVersions"],16))||(ref[@"scene"]&&!string(ref[@"scene"])))))failure=@"Invalid names or preset hints";
     }
     NSArray *events=array(t[@"events"])?t[@"events"]:nil;

@@ -37,6 +37,11 @@ static NSString *eventText(NSDictionary *e) {
     if(e[@"condition"])[parts addObject:[NSString stringWithFormat:@"等待%@拉弓",[e[@"condition"][@"equals"] boolValue]?@"":@"结束"]];
     return parts.count?[parts componentsJoinedByString:@" · "]:@"等待 / 初始状态";
 }
+@interface MNGMacroGrid : NSView
+@end
+@implementation MNGMacroGrid
+- (BOOL)isFlipped{return YES;}
+@end
 @interface MNGMacroBar : NSView
 @property(nonatomic,weak) MNGMacroUI *owner;
 @property(nonatomic) NSPoint grab;
@@ -76,7 +81,8 @@ static NSString *eventText(NSDictionary *e) {
 @property(nonatomic,copy) NSString *bindingAction;
 @property(nonatomic) void (*pointerChanged)(void);
 @property(nonatomic) double armedUntil;
-@property(nonatomic) BOOL collapsed,paletteHeld;
+@property(nonatomic) BOOL toolsExpanded,paletteHeld;
+@property(nonatomic) NSSize paletteSize;
 @property(nonatomic) NSInteger selected;
 @property(nonatomic) unsigned paletteKey;
 @property(nonatomic) uint64_t lastController;
@@ -486,37 +492,69 @@ static NSString *eventText(NSDictionary *e) {
 - (NSArray *)pinnedItems {NSMutableArray *items=[NSMutableArray array];for(NSString *identity in self.session.store.preferences[@"pinned"])for(NSDictionary *item in self.session.store.items)if([item[@"variant"][@"id"] isEqual:identity]){[items addObject:item];break;}return items;}
 - (void)message:(NSString *)message{self.session.message=message;self.status.stringValue=message?:@"";}
 - (void)persist {
-    self.session.store.preferences[@"selected"]=self.selectedItem[@"variant"][@"id"]?:@"";self.session.store.preferences[@"collapsed"]=@(self.collapsed);
+    self.session.store.preferences[@"selected"]=self.selectedItem[@"variant"][@"id"]?:@"";self.session.store.preferences[@"toolsExpanded"]=@(self.toolsExpanded);
     NSSize s=self.host.bounds.size;self.session.store.preferences[@"x"]=@(self.bar.frame.origin.x/MAX(1,s.width-self.bar.frame.size.width));self.session.store.preferences[@"y"]=@(self.bar.frame.origin.y/MAX(1,s.height-self.bar.frame.size.height));
     if(![self.session.store save])[self message:self.session.store.lastError];
 }
+- (NSString *)titleForItem:(NSDictionary *)item {
+    NSString *name=item[@"name"]?:@"宏",*variant=item[@"variant"][@"name"];
+    return [NSString stringWithFormat:@"%@ · %@",name,variant];
+}
+- (NSButton *)actionForItem:(NSDictionary *)item frame:(NSRect)frame {
+    NSUInteger sameGroup=0;for(NSDictionary *candidate in self.session.store.items)if([candidate[@"macroId"] isEqual:item[@"macroId"]])sameGroup++;
+    NSString *title=item[@"variant"][@"buttonTitle"]?:(sameGroup==1?item[@"name"]:[self titleForItem:item]);NSButton *b=button(title,self,@selector(runPreset:),frame);
+    b.tag=(NSInteger)[self.session.store.items indexOfObjectIdenticalTo:(NSMutableDictionary *)item];b.identifier=item[@"variant"][@"id"];
+    b.cell.lineBreakMode=NSLineBreakByTruncatingTail;b.toolTip=[NSString stringWithFormat:@"%@\n%@",[self titleForItem:item],[item[@"variant"][@"reference"][@"tips"] componentsJoinedByString:@"\n"]?:@""];
+    return b;
+}
 - (void)rebuild {
-    [self.bar removeFromSuperview];CGFloat scale=1+0.15*[self.session.store.preferences[@"size"] integerValue];
-    CGFloat width=self.collapsed?180:460,height=self.collapsed?42:(self.pinnedItems.count?134:100);
+    [self.bar removeFromSuperview];self.variants=nil;self.speeds=nil;
+    NSArray *pins=self.pinnedItems;NSMutableArray *other=[NSMutableArray array];
+    for(NSDictionary *item in self.session.store.items)if(![pins containsObject:item])[other addObject:item];
+    CGFloat width=480,y=32;NSUInteger rows=(other.count+2)/3;
+    if(pins.count)y+=38;
+    CGFloat gridHeight=MIN(2,rows)*34;
+    if(other.count)y+=18+gridHeight+6;
+    CGFloat toolsY=y;if(self.toolsExpanded)y+=78;CGFloat height=y+25;
+    self.paletteSize=NSMakeSize(width,height);CGFloat scale=1+0.15*[self.session.store.preferences[@"size"] integerValue];
     self.bar=[[MNGMacroBar alloc] initWithFrame:NSMakeRect(0,0,MIN(self.host.bounds.size.width,width*scale),MIN(self.host.bounds.size.height,height*scale))];self.bar.bounds=NSMakeRect(0,0,width,height);self.bar.owner=self;self.bar.wantsLayer=YES;self.bar.layer.cornerRadius=14;
     self.bar.layer.backgroundColor=[NSColor colorWithCalibratedRed:0.035 green:0.07 blue:0.09 alpha:0.94].CGColor;self.bar.alphaValue=[self.session.store.preferences[@"opacity"] doubleValue]?:0.88;
     self.bar.hidden=[self.session.store.preferences[@"paletteHidden"] boolValue];
-    CGFloat x=[self.session.store.preferences[@"x"] doubleValue],y=[self.session.store.preferences[@"y"] doubleValue];self.bar.frameOrigin=NSMakePoint(fmax(0,(self.host.bounds.size.width-self.bar.frame.size.width)*x),fmax(0,(self.host.bounds.size.height-self.bar.frame.size.height)*y));
+    CGFloat x=[self.session.store.preferences[@"x"] doubleValue],py=[self.session.store.preferences[@"y"] doubleValue];self.bar.frameOrigin=NSMakePoint(fmax(0,(self.host.bounds.size.width-self.bar.frame.size.width)*x),fmax(0,(self.host.bounds.size.height-self.bar.frame.size.height)*py));
     self.bar.autoresizingMask=NSViewMaxXMargin|NSViewMaxYMargin;
-    if(!self.collapsed){
-        self.variants=[[NSPopUpButton alloc] initWithFrame:NSMakeRect(12,12,width-120,26)];
-        for(NSDictionary *item in self.session.store.items){NSString *name=[NSString stringWithFormat:@"%@ · %@",item[@"name"]?:item[@"macroId"],item[@"variant"][@"name"]];[self.variants addItemWithTitle:name];NSDictionary *v=item[@"variant"],*ref=v[@"reference"];self.variants.lastItem.toolTip=[NSString stringWithFormat:@"%@\n参考游戏：%@；参考 FPS：%@\n场景：%@\n%@",v[@"source"]?:@"用户配置",[ref[@"gameVersions"] componentsJoinedByString:@", "]?:@"未指定",v[@"timeline"][@"referenceFps"]?:@"未指定",ref[@"scene"]?:@"未指定",[ref[@"tips"] componentsJoinedByString:@"\n"]?:@""];}
-        self.selected=MAX(0,MIN(self.selected,(NSInteger)self.session.store.items.count-1));if(self.variants.numberOfItems)[self.variants selectItemAtIndex:self.selected];self.variants.target=self;self.variants.action=@selector(select:);[self.bar addSubview:self.variants];
-        [self.bar addSubview:button(@"编辑",self,@selector(edit:),NSMakeRect(width-102,12,55,26))];
-        [self.bar addSubview:button(@"−",self,@selector(collapse:),NSMakeRect(width-42,12,30,26))];
-        [self.bar addSubview:button(@"执行",self,@selector(run:),NSMakeRect(12,46,85,26))];
-        [self.bar addSubview:button(@"■ 停止",self,@selector(stop:),NSMakeRect(100,46,75,26))];
-        [self.bar addSubview:button(@"录制",self,@selector(record:),NSMakeRect(180,46,90,26))];
-        self.speeds=[[NSPopUpButton alloc] initWithFrame:NSMakeRect(278,46,90,26)];[self.speeds addItemsWithTitles:@[@"1×",@"0.5× 实验",@"0.25× 实验",@"0.1× 实验"]];[self.speeds selectItemAtIndex:MIN(3,[self.session.store.preferences[@"speedIndex"] integerValue])];self.speeds.target=self;self.speeds.action=@selector(speed:);[self.bar addSubview:self.speeds];
-        NSArray *pins=self.pinnedItems;for(NSUInteger i=0;i<pins.count;i++){NSDictionary *item=pins[i];NSButton *b=button([NSString stringWithFormat:@"%@ · %@",item[@"name"]?:@"宏",item[@"variant"][@"name"]],self,@selector(runPinned:),NSMakeRect(12+i*146,80,140,25));b.tag=(NSInteger)i;b.toolTip=[item[@"variant"][@"reference"][@"tips"] componentsJoinedByString:@"\n"];b.cell.lineBreakMode=NSLineBreakByTruncatingTail;[self.bar addSubview:b];}
-        self.status=label(self.session.message.length?self.session.message:@"按住呼出快捷键显示指针 · 可拖动背景",NSMakeRect(12,height-25,width-24,22));[self.bar addSubview:self.status];
-    }else{[self.bar addSubview:button(@"宏 ▸",self,@selector(collapse:),NSMakeRect(6,8,70,26))];[self.bar addSubview:button(@"■ 停止",self,@selector(stop:),NSMakeRect(85,8,85,26))];}
+    [self.bar addSubview:label(@"快捷指令",NSMakeRect(12,7,130,22))];
+    [self.bar addSubview:button(self.toolsExpanded?@"收起管理 ▴":@"录制 / 管理 ▾",self,@selector(collapse:),NSMakeRect(244,4,134,25))];
+    [self.bar addSubview:button(@"■ 停止",self,@selector(stop:),NSMakeRect(384,4,84,25))];
+    for(NSUInteger i=0;i<pins.count;i++)[self.bar addSubview:[self actionForItem:pins[i] frame:NSMakeRect(12+i*154,33,148,30)]];
+    if(other.count){
+        CGFloat top=32+(pins.count?38:0);[self.bar addSubview:label(@"其他预设",NSMakeRect(12,top,130,18))];
+        NSScrollView *scroll=[[NSScrollView alloc] initWithFrame:NSMakeRect(12,top+18,456,gridHeight)];scroll.hasVerticalScroller=rows>2;scroll.scrollerStyle=NSScrollerStyleOverlay;scroll.drawsBackground=NO;
+        CGFloat contentWidth=456-(rows>2?18:0),columnWidth=(contentWidth-12)/3;MNGMacroGrid *grid=[[MNGMacroGrid alloc] initWithFrame:NSMakeRect(0,0,contentWidth,rows*34)];
+        for(NSUInteger i=0;i<other.count;i++)[grid addSubview:[self actionForItem:other[i] frame:NSMakeRect((i%3)*(columnWidth+6),(i/3)*34,columnWidth,30)]];
+        scroll.documentView=grid;[self.bar addSubview:scroll];
+    }
+    self.selected=MAX(0,MIN(self.selected,(NSInteger)self.session.store.items.count-1));
+    if(self.toolsExpanded){
+        self.variants=[[NSPopUpButton alloc] initWithFrame:NSMakeRect(12,toolsY+2,326,26)];
+        for(NSDictionary *item in self.session.store.items){[self.variants addItemWithTitle:[self titleForItem:item]];self.variants.lastItem.toolTip=[item[@"variant"][@"reference"][@"tips"] componentsJoinedByString:@"\n"];}
+        if(self.variants.numberOfItems)[self.variants selectItemAtIndex:self.selected];self.variants.target=self;self.variants.action=@selector(select:);[self.bar addSubview:self.variants];
+        [self.bar addSubview:button(@"编辑配置…",self,@selector(edit:),NSMakeRect(344,toolsY+2,124,26))];
+        [self.bar addSubview:button(@"● 录制",self,@selector(record:),NSMakeRect(12,toolsY+36,110,28))];
+        [self.bar addSubview:label(@"录制倍率",NSMakeRect(132,toolsY+41,66,22))];
+        self.speeds=[[NSPopUpButton alloc] initWithFrame:NSMakeRect(202,toolsY+36,124,28)];[self.speeds addItemsWithTitles:@[@"1×",@"0.5×",@"0.25×",@"0.1×"]];[self.speeds selectItemAtIndex:MIN(3,[self.session.store.preferences[@"speedIndex"] integerValue])];self.speeds.target=self;self.speeds.action=@selector(speed:);[self.bar addSubview:self.speeds];
+    }
+    self.status=label(self.session.message.length?self.session.message:@"点击按钮执行 · 按住呼出键使用指针",NSMakeRect(12,height-24,width-24,22));[self.bar addSubview:self.status];
     self.session.store.preferences[@"selected"]=self.selectedItem[@"variant"][@"id"]?:@"";
     [self.host addSubview:self.bar];if(self.editor.superview)[self.host addSubview:self.editorScroll positioned:NSWindowAbove relativeTo:self.bar];
 }
+- (void)runPreset:(NSButton *)sender {
+    if(self.editor.superview){self.editor.statusField.stringValue=@"请先保存并关闭编辑器，再执行预设。";return;}
+    if(sender.tag<0||sender.tag>=(NSInteger)self.session.store.items.count)return;
+    self.selected=sender.tag;[self persist];[self run:nil];
+}
 - (void)select:(id)sender{(void)sender;if(self.editor.superview){[self.variants selectItemAtIndex:self.selected];self.editor.statusField.stringValue=@"请先保存并关闭编辑器，再切换版本。";return;}self.selected=self.variants.indexOfSelectedItem;[self persist];}
 - (void)speed:(id)sender{(void)sender;self.session.store.preferences[@"speedIndex"]=@(self.speeds.indexOfSelectedItem);[self persist];}
-- (void)collapse:(id)sender{(void)sender;self.collapsed=!self.collapsed;[self rebuild];[self persist];}
+- (void)collapse:(id)sender{(void)sender;self.toolsExpanded=!self.toolsExpanded;[self rebuild];[self persist];}
 - (void)edit:(id)sender{(void)sender;[self openEditor];}
 - (void)runPinned:(NSButton *)sender {if(self.editor.superview){self.editor.statusField.stringValue=@"请先保存并关闭编辑器，再执行悬浮按钮。";return;}NSArray *pins=self.pinnedItems;if(sender.tag<0||sender.tag>=(NSInteger)pins.count)return;self.selected=(NSInteger)[self.session.store.items indexOfObjectIdenticalTo:pins[(NSUInteger)sender.tag]];[self rebuild];[self persist];[self run:nil];}
 - (void)refreshPointer{mng_macros_set_pointer(((self.paletteHeld&&!self.bar.hidden)||self.editor.superview!=nil)&&self.host.window.isKeyWindow);if(self.pointerChanged)self.pointerChanged();}
@@ -555,11 +593,11 @@ static NSString *eventText(NSDictionary *e) {
     }
     NSDictionary *stats=self.session.statistics;
     if(self.session.recording&&![stats[@"recordActive"] boolValue])[self finishRecording];
-    if([stats[@"status"] intValue]==MACRO_RUNNING){double reference=[self.session.runningItem[@"variant"][@"timeline"][@"referenceFps"] doubleValue],actual=[stats[@"observedFps"] doubleValue];NSString *warning=reference&&actual&&fabs(reference-actual)>reference*0.15?[NSString stringWithFormat:@" · 参考%.0f/当前%.0f FPS",reference,actual]:@"";self.status.stringValue=[NSString stringWithFormat:@"%@ · %lu/%lu 步 · 第 %lu 轮%@",self.session.runningItem[@"variant"][@"name"],(unsigned long)[stats[@"step"] unsignedIntegerValue],(unsigned long)[stats[@"steps"] unsignedIntegerValue],(unsigned long)[stats[@"cycle"] unsignedIntegerValue]+1,warning];}
+    if([stats[@"status"] intValue]==MACRO_RUNNING){double reference=[self.session.runningItem[@"variant"][@"timeline"][@"referenceFps"] doubleValue],actual=[stats[@"observedFps"] doubleValue];BOOL frames=[self.session.runningItem[@"variant"][@"timeline"][@"unit"] isEqual:@"input_frame"];NSString *warning=frames&&reference&&actual&&fabs(reference-actual)>reference*0.15?[NSString stringWithFormat:@" · 参考%.0f/当前%.0f FPS",reference,actual]:@"";self.status.stringValue=[NSString stringWithFormat:@"%@ · %lu/%lu 步 · 第 %lu 轮%@",self.session.runningItem[@"variant"][@"name"],(unsigned long)[stats[@"step"] unsignedIntegerValue],(unsigned long)[stats[@"steps"] unsignedIntegerValue],(unsigned long)[stats[@"cycle"] unsignedIntegerValue]+1,warning];}
     else if(self.session.recording)self.status.stringValue=[NSString stringWithFormat:@"录制中 · %@ 个输入变化 · 停止键结束",stats[@"samples"]];
     else self.status.stringValue=self.session.message;
     if(self.session.store.lastError.length){NSString *warning=[@"未保存：" stringByAppendingString:self.session.store.lastError];self.status.stringValue=warning;if(self.editor.superview)self.editor.statusField.stringValue=warning;}
-    NSSize size=self.host.bounds.size;NSRect f=self.bar.frame;CGFloat scale=1+0.15*[self.session.store.preferences[@"size"] integerValue];NSSize logical=self.collapsed?NSMakeSize(180,42):NSMakeSize(460,self.pinnedItems.count?134:100);f.size=NSMakeSize(fmin(size.width,logical.width*scale),fmin(size.height,logical.height*scale));f.origin.x=fmax(0,fmin(f.origin.x,size.width-f.size.width));f.origin.y=fmax(0,fmin(f.origin.y,size.height-f.size.height));self.bar.frame=f;self.bar.bounds=NSMakeRect(0,0,logical.width,logical.height);
+    NSSize size=self.host.bounds.size;NSRect f=self.bar.frame;CGFloat scale=1+0.15*[self.session.store.preferences[@"size"] integerValue];NSSize logical=self.paletteSize;f.size=NSMakeSize(fmin(size.width,logical.width*scale),fmin(size.height,logical.height*scale));f.origin.x=fmax(0,fmin(f.origin.x,size.width-f.size.width));f.origin.y=fmax(0,fmin(f.origin.y,size.height-f.size.height));self.bar.frame=f;self.bar.bounds=NSMakeRect(0,0,logical.width,logical.height);
     if(self.editor.superview){NSSize s=NSMakeSize(fmax(100,fmin(960,size.width-16)),fmax(100,fmin(700,size.height-16)));self.editorScroll.frame=NSMakeRect((size.width-s.width)/2,(size.height-s.height)/2,s.width,s.height);}
 }
 - (void)perform:(NSString *)action {
@@ -588,7 +626,7 @@ static NSString *eventText(NSDictionary *e) {
     NSDictionary *defaults=@{@"palette":@98,@"run":@100,@"stop":@101,@"record":@109,@"previous":@103,@"next":@111};NSDictionary *bindings=self.session.store.preferences[@"bindings"];
     uint64_t flags=event.modifierFlags&(NSEventModifierFlagShift|NSEventModifierFlagControl|NSEventModifierFlagOption|NSEventModifierFlagCommand);
     for(NSString *action in defaults){NSDictionary *binding=bindings[action];unsigned key=binding?[binding[@"code"] unsignedIntValue]:[defaults[action] unsignedIntValue];uint64_t modifiers=[binding[@"flags"] unsignedLongLongValue];
-        if(code==key&&flags==modifiers){[self.consumed addIndex:code];if(event.isARepeat)return nil;if([action isEqual:@"palette"]){if(self.bar.hidden)return nil;if(self.session.recording)[self finishRecording];runtime_input_clear_window();self.paletteKey=code;self.paletteHeld=YES;[self refreshPointer];}else{[self perform:action];if([action isEqual:@"run"]&&[self.session.store.preferences[@"holdToRun"] boolValue]){self.heldRunKey=code;self.holdingRun=YES;}}return nil;}
+        if(code==key&&flags==modifiers){[self.consumed addIndex:code];if(event.isARepeat)return nil;if([action isEqual:@"palette"]){if(self.bar.hidden)return nil;if(self.session.recording)[self finishRecording];self.paletteKey=code;self.paletteHeld=YES;[self refreshPointer];}else{[self perform:action];if([action isEqual:@"run"]&&[self.session.store.preferences[@"holdToRun"] boolValue]){self.heldRunKey=code;self.holdingRun=YES;}}return nil;}
     }
     for(NSString *identity in self.session.store.preferences[@"variantBindings"]){NSDictionary *binding=self.session.store.preferences[@"variantBindings"][identity];if([binding[@"code"] unsignedIntValue]!=code||[binding[@"flags"] unsignedLongLongValue]!=flags)continue;[self.consumed addIndex:code];if(event.isARepeat)return nil;
         if(self.editor.superview){self.editor.statusField.stringValue=@"请先保存并关闭编辑器，再直接执行其他配置。";return nil;}
@@ -626,7 +664,7 @@ void mng_macros_create_ui(MNGMacroSession *session,void *host,void(*pointer_chan
     macroUI=[MNGMacroUI new];macroUI.session=session;macroUI.host=(__bridge NSView *)host;macroUI.pointerChanged=pointer_changed;macroUI.consumed=[NSMutableIndexSet indexSet];
     if(!session.store.preferences[@"pinned"])session.store.preferences[@"pinned"]=[@[@"30帧·悬崖实验",@"30帧·基础TCR实验",@"30帧·接力实验"] mutableCopy];
     NSString *identity=session.store.preferences[@"startupDefault"]?:session.store.preferences[@"selected"];for(NSUInteger i=0;i<session.store.items.count;i++)if([session.store.items[i][@"variant"][@"id"] isEqual:identity])macroUI.selected=(NSInteger)i;
-    macroUI.collapsed=[session.store.preferences[@"collapsed"] boolValue];[macroUI rebuild];
+    macroUI.toolsExpanded=[session.store.preferences[@"toolsExpanded"] boolValue];[macroUI rebuild];
     macroUI.monitor=[NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown|NSEventMaskKeyUp handler:^NSEvent *(NSEvent *event){return [macroUI event:event];}];
     macroUI.timer=[NSTimer timerWithTimeInterval:1.0/30 repeats:YES block:^(NSTimer *timer){(void)timer;[macroUI tick];}];[NSRunLoop.mainRunLoop addTimer:macroUI.timer forMode:NSRunLoopCommonModes];
     [NSWorkspace.sharedWorkspace.notificationCenter addObserverForName:NSWorkspaceWillSleepNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){(void)note;runtime_macros_suspend("sleep");[macroUI refreshPointer];}];
