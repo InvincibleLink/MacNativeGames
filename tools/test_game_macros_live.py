@@ -84,7 +84,8 @@ def main():
     started = time.monotonic()
     started_wall = time.time()
     gui_log = Path.home() / 'Library/Logs/MacNativeGames/botw.log'
-    report = dict(app=str(args.app), directory=str(work), fps=args.fps, mfx=args.mfx, gui=args.gui, source_commit=info.get('MNGSourceCommit'))
+    report = dict(app=str(args.app), directory=str(work), fps=args.fps, mfx=args.mfx, gui=args.gui,
+                  realtime_patch=env.get('TOTK_REALTIME', '1') != '0', source_commit=info.get('MNGSourceCommit'))
     print(json.dumps(report), flush=True)
 
     def send(*lines):

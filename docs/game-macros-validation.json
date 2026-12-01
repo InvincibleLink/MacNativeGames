@@ -192,6 +192,16 @@
           "fps": 30,
           "windbombSuccess": false,
           "userProfileUnchanged": true
+        },
+        {
+          "setup": "shipped revision 2 with real-time frame-step patch disabled",
+          "runtimeCommit": "b778271",
+          "privateCatalogOverride": false,
+          "fps": 30,
+          "realtimePatch": false,
+          "windbombSuccess": false,
+          "userProfileUnchanged": true,
+          "note": "Diagnostic control only; this does not validate slow-motion gameplay with the patch disabled."
         }
       ],
       "rejectedAttempts": [
@@ -200,7 +210,8 @@
           "reason": "Havok player position never initialized consistently with world matrix; no macro attempt executed.",
           "userProfileUnchanged": true
         }
-      ]
+      ],
+      "installedRuntimeCommit": "b778271f"
     }
   ]
 }
