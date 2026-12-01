@@ -301,6 +301,21 @@ static int input_game_command(char *line) {
         } else fprintf(stderr,"[totk] resolution command needs widthxheight\n");
 #endif
 #ifdef GAME_BOTW
+    } else if (!strncmp(line, "ashotn ", 7)) {
+        /* Bounded frame-by-frame evidence for input techniques, using the
+           existing background writer instead of synchronous full-size PNGs. */
+        unsigned count; int offset = 0;
+        if (sscanf(line + 7, "%u %n", &count, &offset) != 1 || !offset || !count || count > 60)
+            runtime_fail("diagnostic ashotn takes 1..60 frames and a path with one %d");
+        line[strcspn(line, "\r\n")] = 0;
+        const char *format = line + 7 + offset, *slot = strchr(format, '%');
+        if (!*format || !slot || slot[1] != 'd' || strchr(slot + 2, '%'))
+            runtime_fail("diagnostic ashotn path needs exactly one %d");
+        extern void dm_gfx_ashot_at(const char *path, long frame);
+        for (unsigned i = 0; i < count; i++) {
+            char path[1200]; snprintf(path, sizeof path, format, (int)i);
+            dm_gfx_ashot_at(path, 1 + (long)i);
+        }
     } else if (!strncmp(line, "ashot ", 6)) {   /* "ashot <path>": the next game frame, written in the background, its present time logged (botw.md) */
         line[strcspn(line, "\r\n")] = 0; if (!line[6]) runtime_fail("diagnostic ashot path");
         extern void dm_gfx_ashot(const char *path); dm_gfx_ashot(line + 6);

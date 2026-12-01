@@ -80,8 +80,20 @@ static void report(const char *tag, const char *status) {
     float xyz[3] = {0}, m[12] = {0};
     if (h) read_mem(h, xyz, sizeof xyz);
     if (w) read_mem(w, m, sizeof m);
-    fprintf(stderr, "[survey] tag=%s status=%s havok=%#llx xyz=%.6f,%.6f,%.6f matrix=%#llx xyz=%.6f,%.6f,%.6f\n",
-            tag, status, (unsigned long long)h, xyz[0], xyz[1], xyz[2], (unsigned long long)w, m[3], m[7], m[11]);
+    fprintf(stderr, "[survey] tag=%s status=%s havok=%#llx xyz=%.6f,%.6f,%.6f matrix=%#llx xyz=%.6f,%.6f,%.6f ns=%llu\n",
+            tag, status, (unsigned long long)h, xyz[0], xyz[1], xyz[2], (unsigned long long)w, m[3], m[7], m[11],
+            (unsigned long long)runtime_now_ns());
+}
+static void report_pose(const char *tag) {
+    uintptr_t w = world_matrix(), c = read_ptr(survey_main + CAMERA_ROOT);
+    if (c) c = read_ptr(c + CAMERA_STEP1);
+    float m[12], camera[6];
+    if (!w || !read_mem(w, m, sizeof m) || !c || !read_mem(c + CAMERA_OFF, camera, sizeof camera) ||
+        !valid_xyz(camera) || !valid_xyz(camera + 3)) {
+        fprintf(stderr, "[survey-pose] tag=%s status=unavailable\n", tag); return;
+    }
+    fprintf(stderr, "[survey-pose] tag=%s forward=%.6f,%.6f,%.6f camera=%.6f,%.6f,%.6f look=%.6f,%.6f,%.6f\n",
+            tag, m[2], m[6], m[10], camera[0], camera[1], camera[2], camera[3], camera[4], camera[5]);
 }
 /* survey scan X Y Z: diagnostic, lists every float triple within 2 m of X Y Z in the player actor (first 0x4000 bytes of
    [[main+0x2ca1140]+0x60]), the Havok object ([[main+0x2d37af0]+0xf0]+0xd28, 0x1000 bytes) and the actor's +0xf0 object. */
@@ -107,6 +119,7 @@ int runtime_survey_command(const char *line) {
     if (strncmp(line, "survey ", 7)) return 0;
     char op[16], tag[64]; float xyz[3] = {0}; unsigned hold = 0; int used = 0, kind = 0;
     if (sscanf(line, "survey %15s %63s %n", op, tag, &used) == 2 && used && !line[used] && !strcmp(op, "pos")) kind = 1;
+    if (used && !line[used] && !strcmp(op, "pose")) kind = 3;
     used = 0;
     if (sscanf(line, "survey move %63s %f %f %f %u %n", tag, &xyz[0], &xyz[1], &xyz[2], &hold, &used) == 5 &&
         used && !line[used] && valid_xyz(xyz) && hold >= 1 && hold <= 3000) kind = 2;
@@ -114,12 +127,13 @@ int runtime_survey_command(const char *line) {
     if (sscanf(line, "survey scan %f %f %f %n", &xyz[0], &xyz[1], &xyz[2], &used) == 3 && used && !line[used]) {
         if (atomic_load(&survey_enabled)) survey_scan(xyz); return 1;
     }
-    if (!kind) { fprintf(stderr, "[survey] rejected: expected pos <tag> or move <tag> X Y Z <1..3000 frames>\n"); return 1; }
+    if (!kind) { fprintf(stderr, "[survey] rejected: expected pos/pose <tag> or move <tag> X Y Z <1..3000 frames>\n"); return 1; }
     for (const char *p = tag; *p; ++p) if (!isalnum((unsigned char)*p) && *p != '_' && *p != '-') {
         fprintf(stderr, "[survey] rejected: invalid tag\n"); return 1;
     }
     if (!atomic_load(&survey_enabled)) { fprintf(stderr, "[survey] tag=%s status=disabled\n", tag); return 1; }
     if (kind == 1) { report(tag, havok_position() ? "position" : "no_player"); return 1; }
+    if (kind == 3) { report_pose(tag); return 1; }
     uintptr_t h = havok_position(), w = world_matrix();
     if (!h || !w) { report(tag, "no_player"); return 1; }
     report(tag, "move_begin");
