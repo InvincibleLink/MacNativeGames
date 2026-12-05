@@ -34,6 +34,14 @@ int main(void) {
     out=macro_engine_read(&e,15000,1,(MacroInput){0},0,0);assert(out.buttons==2&&e.status==MACRO_RUNNING&&e.cursor==3);
     assert(macro_engine_read(&e,19000,1,(MacroInput){0},0,0).buttons==2&&e.cursor==3);
     macro_engine_read(&e,35000,2,(MacroInput){0},0,0);macro_engine_read(&e,50000,3,(MacroInput){0},0,0);assert(e.status==MACRO_COMPLETED);
+    MacroEvent ordered[]={{.at=10,.down=1},{.at=20,.down=2},{.at=40,.up=3}};
+    overlap.events=ordered;overlap.count=3;
+    assert(macro_engine_start(&e,&overlap));macro_engine_read(&e,0,0,(MacroInput){0},0,0);
+    out=macro_engine_read(&e,25000,1,(MacroInput){0},0,0);assert(e.status==MACRO_FAILED&&!out.buttons);
+    /* An intentional atomic group (TCR ZR+Y) must still work. */
+    MacroEvent atomic[]={{.at=10,.down=3},{.at=40,.up=3}};overlap.events=atomic;overlap.count=2;
+    assert(macro_engine_start(&e,&overlap));macro_engine_read(&e,0,0,(MacroInput){0},0,0);
+    out=macro_engine_read(&e,25000,1,(MacroInput){0},0,0);assert(e.status==MACRO_RUNNING&&out.buttons==3);
     MacroEvent late[]={{.at=2,.down=1}};MacroProgram lateProgram=program;lateProgram.events=late;lateProgram.count=1;
     assert(macro_engine_start(&e,&lateProgram));macro_engine_read(&e,0,0,(MacroInput){0},0,0);
     out=macro_engine_read(&e,10,5,(MacroInput){0},0,0);assert(e.status==MACRO_FAILED&&!out.buttons); /* do not hide the final press in completion */

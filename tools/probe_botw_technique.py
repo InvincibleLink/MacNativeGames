@@ -39,7 +39,9 @@ def main():
     catalog = json.loads(args.catalog.read_text())
     if not isinstance(catalog, list) or not any(i['variant']['id'] == args.variant for i in catalog):
         parser.error('variant must exist in the supplied catalog')
-    timeline = next(i['variant']['timeline'] for i in catalog if i['variant']['id'] == args.variant)
+    variant = next(i['variant'] for i in catalog if i['variant']['id'] == args.variant)
+    timeline = variant['timeline']
+    playback_fps = min(args.fps, variant.get('execution', {}).get('fpsLimit') or args.fps)
     duration = timeline['duration'] / (1e6 if timeline['unit'] == 'microsecond' else timeline['referenceFps'])
     observations = math.ceil(max(6, duration + 2) * 10)
     if observations > 300:
@@ -133,6 +135,9 @@ def main():
                             time.sleep(seconds)
                         elif line and not line.startswith('#'):
                             send(line)
+                if args.prepare or args.wait_for_start:
+                    send('survey pose prepared', f'wshot {work / "prepared.png"}')
+                    time.sleep(.2)
                 send('survey pos attempt_before', f'macro select {args.variant}', 'macro run')
                 captures = 0
                 expected_frames = 0
@@ -140,7 +145,7 @@ def main():
                     send(f'ashot {work}/a-0.png' if args.sparse_frame_capture else f'ashotn 60 {work}/a-%d.png')
                     captures = 1
                     expected_frames = 1 if args.sparse_frame_capture else 60
-                batch_ticks = math.ceil((60 / args.fps + .1) * 10)
+                batch_ticks = math.ceil((60 / playback_fps + .1) * 10)
                 for i in range(observations):
                     time.sleep(.1)
                     send(f'survey pos attempt_{i}')

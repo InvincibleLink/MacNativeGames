@@ -168,7 +168,7 @@ static NSDictionary *inputObject(MacroInput in) {
         NSString *path=[self.store.directory stringByAppendingPathComponent:[NSString stringWithFormat:@"trials/%@.json",NSUUID.UUID.UUIDString]];
         [NSFileManager.defaultManager createDirectoryAtPath:path.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
         NSError *error=nil;BOOL saved=[[NSJSONSerialization dataWithJSONObject:trial options:NSJSONWritingPrettyPrinted error:nil] writeToFile:path options:NSDataWritingAtomic error:&error];
-        NSString *reason=@{@"stopped":@"手动停止",@"manual takeover":@"真人输入接管",@"input interval was not sampled":@"按下与松开未被分别采样",@"condition timeout":@"等待条件超时",@"condition unknown":@"状态不可读",@"focus lost":@"窗口失焦",@"input captured":@"设置或文字输入接管"}[stats[@"reason"]]?:stats[@"reason"];
+        NSString *reason=@{@"stopped":@"手动停止",@"manual takeover":@"真人输入接管",@"input interval was not sampled":@"按下与松开未被分别采样",@"ordered presses were not sampled separately":@"顺序按键漏采样，已停止以免合并动作",@"condition timeout":@"等待条件超时",@"condition unknown":@"状态不可读",@"focus lost":@"窗口失焦",@"input captured":@"设置或文字输入接管"}[stats[@"reason"]]?:stats[@"reason"];
         self.message=saved?([stats[@"status"] intValue]==MACRO_COMPLETED?@"执行完成（技巧结果可手动标记）":[NSString stringWithFormat:@"已停止：%@",reason]):[@"试跑已结束，记录未保存：" stringByAppendingString:error.localizedDescription?:@"写入失败"];
     }
 }

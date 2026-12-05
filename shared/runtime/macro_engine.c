@@ -70,6 +70,7 @@ MacroInput macro_engine_read(MacroEngine *e, uint64_t ns, uint64_t epoch, MacroI
     }
     uint64_t elapsed = now - e->origin;
     uint64_t changed_buttons = 0;
+    uint64_t pressed_buttons = 0;
     uint8_t changed_axes = 0;
     while (e->cursor < e->program.count && e->program.events[e->cursor].at <= elapsed) {
         const MacroEvent *event = &e->program.events[e->cursor];
@@ -92,10 +93,17 @@ MacroInput macro_engine_read(MacroEngine *e, uint64_t ns, uint64_t epoch, MacroI
            drawing the bow). Reversing the SAME channel without exposing its
            previous edge would erase a pulse, so that is still a missed sample. */
         uint64_t buttons = event->down | event->up;
+        /* Separate press groups encode order (jump, THEN drop a bomb).
+           Combining them because a read was late changes the action, even on
+           different channels. Simultaneous presses belong to ONE event. */
+        if (event->down && pressed_buttons) {
+            finish(e, MACRO_FAILED, "ordered presses were not sampled separately"); return live;
+        }
         if (elapsed >= e->program.duration || (changed_buttons & buttons) || (changed_axes & event->axes_mask)) {
             finish(e, MACRO_FAILED, "input interval was not sampled"); return live;
         }
         changed_buttons |= buttons; changed_axes |= event->axes_mask;
+        pressed_buttons |= event->down;
         e->output.buttons = (e->output.buttons | event->down) & ~event->up;
         for (int j = 0; j < MACRO_AXES; j++) if (event->axes_mask & (1u << j)) e->output.axes[j] = event->axes[j];
         e->cursor++;

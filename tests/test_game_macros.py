@@ -43,7 +43,8 @@ class MacroCore(unittest.TestCase):
                 continue
             with self.subTest(variant=item['variant']['id']):
                 v=item['variant'];events=v['timeline']['events']
-                self.assertEqual(v['timeline']['unit'],'microsecond')
+                self.assertEqual(v['timeline']['unit'],'input_frame' if item['macroId']=='windbomb' else 'microsecond')
+                to_us=lambda at: round(at*1e6/v['timeline']['referenceFps']) if v['timeline']['unit']=='input_frame' else at
                 self.assertTrue(v['reference']['sources'])
                 self.assertEqual(v['repeat']['count'],1)
                 held=set();axes={};menu_switches=[];stick_switches=[];l_presses=0;presses={}
@@ -53,7 +54,7 @@ class MacroCore(unittest.TestCase):
                     held.difference_update(event.get('up', []));held.update(event.get('down', []))
                     axes.update(event.get('axes',{}))
                     for button in event.get('down',[]):
-                        presses.setdefault(button,[]).append(event['at'])
+                        presses.setdefault(button,[]).append(to_us(event['at']))
                     if event.get('axes',{}).get('2'):
                         self.assertIn('UP',held, 'rune selection must not turn the camera')
                         stick_switches.append(event['axes']['2'])
@@ -78,10 +79,10 @@ class MacroCore(unittest.TestCase):
                     self.assertNotIn('B',presses)
                     self.assertGreater(presses['L'][0],presses['X'][0])
                     self.assertLessEqual(presses['L'][0]-presses['X'][0],66667, 'the first bomb must follow takeoff immediately')
-                    forward=next(e['at'] for e in events if e.get('axes',{}).get('1')==32767)
+                    forward=next(to_us(e['at']) for e in events if e.get('axes',{}).get('1')==32767)
                     self.assertGreater(presses['X'][0],forward)
                     self.assertLessEqual(presses['X'][0]-forward,100000, 'avoid walking off the ledge before jumping')
-                    self.assertEqual(next(e['at'] for e in events if e.get('axes',{}).get('1')==0),3900000)
+                    self.assertEqual(next(to_us(e['at']) for e in events if e.get('axes',{}).get('1')==0),3900000)
                 if item['macroId']=='tcr':
                     self.assertTrue(any(set(e.get('down',[])) >= {'ZR','Y'} for e in events))
                     self.assertNotIn('ZL',v['input']['ownedButtons'])

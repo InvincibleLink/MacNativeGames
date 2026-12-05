@@ -47,10 +47,21 @@ def build_catalog(existing, recipes):
         owned = [b for b in BUTTONS if any(b in p['buttons'] for p in recipe['pulses'])]
         axes = sorted({int(k) for a in recipe.get('axes', []) for k in a['values']})
         for version in recipe['variants']:
+            unit = recipe.get('clock', 'microsecond')
+            fps = version.get('referenceFps', 30)
+            playback = events
+            duration = events[-1]['at'] + 100000
+            if unit == 'input_frame':
+                playback = [dict(e, at=(e['at'] * fps + 500000) // 1000000) for e in events]
+                if any(b['at'] <= a['at'] for a,b in zip(playback, playback[1:])):
+                    raise ValueError('frame quantization collapses event groups; author grouped frame events explicitly')
+                duration = (duration * fps + 500000) // 1000000
+            elif unit != 'microsecond':
+                raise ValueError('unsupported recipe clock')
             catalog.append(dict(schemaVersion=1, macroId=recipe['macroId'], name=recipe['name'], gameId='botw', variant=dict(
                 id=version['id'], name=version['name'], buttonTitle=version['buttonTitle'], revisionId=recipe.get('revisionId', 'builtin-2026-12-01-pulses-2'), source='builtin',
                 reference=dict(gameVersions=['1.6.0', '1.9.0'], scene=recipe['scene'], tips=recipe['tips'], sources=recipe['sources']),
-                timeline=dict(unit='microsecond', referenceFps=version.get('referenceFps', 30), duration=events[-1]['at']+100000, events=events),
+                timeline=dict(unit=unit, referenceFps=fps, duration=duration, events=playback),
                 input=dict(policy='takeover', ownedButtons=owned, ownedAxes=axes),
                 repeat=dict(mode='count', count=1, gap=0))))
             if recipe.get('execution'):

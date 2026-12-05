@@ -247,7 +247,7 @@
   },
   "windbombFrontHop": {
     "date": "2026-12-06",
-    "revision": "builtin-2026-12-06-fronthop-1",
+    "revision": "builtin-2026-12-06-fronthop-2",
     "observations": "docs/validation/game-macros/windbomb-observations.json",
     "video": "docs/validation/game-macros/windbomb-30fps.mp4",
     "fixedScene": "Great Plateau Tower ledge",
@@ -256,7 +256,12 @@
     "native60FpsReliable": false,
     "executionFpsLimit": 30,
     "temporaryFramePacingLifecycleTestsPassed": true,
-    "packagedHighFpsCompatibilityVerified": false,
-    "tcrAndRelayTechniqueSuccessNotClaimed": true
+    "packagedHighFpsCompatibilityVerified": true,
+    "tcrAndRelayTechniqueSuccessNotClaimed": true,
+    "clock": "input_frame",
+    "orderedPressSamplingGuard": true,
+    "frameClockPrivateCatalogSuccesses": 2,
+    "frameClockFinalPackageVerified": false,
+    "installedRuntimeCommit": "db19f52"
   }
 }
