@@ -1,0 +1,266 @@
+[
+  {
+    "schemaVersion": 1,
+    "macroId": "windbomb",
+    "name": "风弹",
+    "gameId": "botw",
+    "variant": {
+      "id": "probe-cemu-pr29",
+      "name": "Cemu PR29 对照",
+      "buttonTitle": "来源对照",
+      "revisionId": "builtin-2026-12-01-pulses-2",
+      "source": "external-reference",
+      "reference": {
+        "gameVersions": [
+          "1.6.0",
+          "1.9.0"
+        ],
+        "scene": "PR29 对照",
+        "tips": [
+          "按用户提供的 a5f22a2 源码累计 Sleep，还原初始化、收弓及右摇杆切弹。",
+          "尚未通过 Switch 运行时技巧验收；保持为独立研究配置，不自动替换内置版本。右摇杆在菜单内归中和结尾松开前推是移植补充，原 AHK 没有这些显式释放。"
+        ],
+        "sources": [
+          {
+            "title": "EnjoyLeole/CemuUser8 PR29",
+            "url": "https://github.com/CemuUser8/mouse2joystick_custom_CEMU/pull/29",
+            "timing": "vJoy 3=X,5=L,8=ZR,2=B,13=UP；setStick 默认右杆，True 左杆；补齐切弹后归中。"
+          }
+        ]
+      },
+      "timeline": {
+        "unit": "microsecond",
+        "referenceFps": 30,
+        "duration": 4000000,
+        "events": [
+          {
+            "id": "cemu-pr29-0",
+            "at": 0,
+            "note": "先定位圆弹",
+            "down": [
+              "UP"
+            ]
+          },
+          {
+            "id": "cemu-pr29-100",
+            "at": 100000,
+            "note": "菜单移至最左侧",
+            "axes": {
+              "2": -32767,
+              "3": 0
+            }
+          },
+          {
+            "id": "cemu-pr29-700",
+            "at": 700000,
+            "note": "菜单内归中",
+            "axes": {
+              "2": 0
+            }
+          },
+          {
+            "id": "cemu-pr29-800",
+            "at": 800000,
+            "note": "松开：先定位圆弹；持续前推",
+            "up": [
+              "UP"
+            ],
+            "axes": {
+              "0": 0,
+              "1": 32767
+            }
+          },
+          {
+            "id": "cemu-pr29-1100",
+            "at": 1100000,
+            "note": "跳跃",
+            "down": [
+              "X"
+            ]
+          },
+          {
+            "id": "cemu-pr29-1200",
+            "at": 1200000,
+            "note": "松开：跳跃",
+            "up": [
+              "X"
+            ]
+          },
+          {
+            "id": "cemu-pr29-1300",
+            "at": 1300000,
+            "note": "放圆弹",
+            "down": [
+              "L"
+            ]
+          },
+          {
+            "id": "cemu-pr29-1400",
+            "at": 1400000,
+            "note": "松开：放圆弹",
+            "up": [
+              "L"
+            ]
+          },
+          {
+            "id": "cemu-pr29-1500",
+            "at": 1500000,
+            "note": "拉弓",
+            "down": [
+              "ZR"
+            ]
+          },
+          {
+            "id": "cemu-pr29-1600",
+            "at": 1600000,
+            "note": "松开：拉弓",
+            "up": [
+              "ZR"
+            ]
+          },
+          {
+            "id": "cemu-pr29-1700",
+            "at": 1700000,
+            "note": "收弓",
+            "down": [
+              "B"
+            ]
+          },
+          {
+            "id": "cemu-pr29-1800",
+            "at": 1800000,
+            "note": "松开：收弓",
+            "up": [
+              "B"
+            ]
+          },
+          {
+            "id": "cemu-pr29-2100",
+            "at": 2100000,
+            "note": "方弹菜单",
+            "down": [
+              "UP"
+            ]
+          },
+          {
+            "id": "cemu-pr29-2200",
+            "at": 2200000,
+            "note": "向右切方弹",
+            "axes": {
+              "2": 32767
+            }
+          },
+          {
+            "id": "cemu-pr29-2300",
+            "at": 2300000,
+            "note": "菜单内归中",
+            "axes": {
+              "2": 0
+            }
+          },
+          {
+            "id": "cemu-pr29-2400",
+            "at": 2400000,
+            "note": "松开：方弹菜单",
+            "up": [
+              "UP"
+            ]
+          },
+          {
+            "id": "cemu-pr29-2700",
+            "at": 2700000,
+            "note": "放方弹",
+            "down": [
+              "L"
+            ]
+          },
+          {
+            "id": "cemu-pr29-2800",
+            "at": 2800000,
+            "note": "松开：放方弹",
+            "up": [
+              "L"
+            ]
+          },
+          {
+            "id": "cemu-pr29-3100",
+            "at": 3100000,
+            "note": "圆弹菜单",
+            "down": [
+              "UP"
+            ]
+          },
+          {
+            "id": "cemu-pr29-3200",
+            "at": 3200000,
+            "note": "向左切圆弹",
+            "axes": {
+              "2": -32767
+            }
+          },
+          {
+            "id": "cemu-pr29-3300",
+            "at": 3300000,
+            "note": "菜单内归中",
+            "axes": {
+              "2": 0
+            }
+          },
+          {
+            "id": "cemu-pr29-3400",
+            "at": 3400000,
+            "note": "松开：圆弹菜单",
+            "up": [
+              "UP"
+            ]
+          },
+          {
+            "id": "cemu-pr29-3500",
+            "at": 3500000,
+            "note": "引爆",
+            "down": [
+              "L"
+            ]
+          },
+          {
+            "id": "cemu-pr29-3600",
+            "at": 3600000,
+            "note": "松开：引爆",
+            "up": [
+              "L"
+            ]
+          },
+          {
+            "id": "cemu-pr29-3900",
+            "at": 3900000,
+            "note": "结束前推",
+            "axes": {
+              "1": 0
+            }
+          }
+        ]
+      },
+      "input": {
+        "policy": "takeover",
+        "ownedButtons": [
+          "B",
+          "X",
+          "L",
+          "ZR",
+          "UP"
+        ],
+        "ownedAxes": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "repeat": {
+        "mode": "count",
+        "count": 1,
+        "gap": 0
+      }
+    }
+  }
+]

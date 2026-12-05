@@ -10,6 +10,29 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 class MacroCore(unittest.TestCase):
+    def test_cemu_pr29_reference_contract(self):
+        item=json.loads((ROOT / 'games/botw/assets/macros/research/cemu-pr29-reference.json').read_text())[0]
+        events=item['variant']['timeline']['events']
+        held=set();axes={};presses={};menu_moves=[]
+        for event in events:
+            held.difference_update(event.get('up',[]));held.update(event.get('down',[]))
+            axes.update(event.get('axes',{}))
+            for button in event.get('down',[]):
+                presses.setdefault(button,[]).append(event['at'])
+            if event.get('axes',{}).get('2'):
+                self.assertIn('UP',held)
+                menu_moves.append(event['axes']['2'])
+            if 'UP' in event.get('up',[]):
+                self.assertEqual(axes.get('2'),0)
+        self.assertEqual(menu_moves,[-32767,32767,-32767])
+        self.assertEqual(len(presses['L']),3)
+        self.assertLess(presses['ZR'][0],presses['B'][0])
+        self.assertLess(presses['B'][0],presses['L'][1])
+        # set_btn includes its 100ms hold before the following Sleep starts.
+        self.assertEqual(presses['B'][0]-presses['ZR'][0],200000)
+        self.assertEqual(next(e['at'] for e in events if e.get('axes',{}).get('1')==0),3900000)
+        self.assertFalse(held)
+
     def test_technique_action_contexts(self):
         catalog=json.loads((ROOT / 'games/botw/assets/macros/catalog.json').read_text())
         windbombs=[i['variant'] for i in catalog if i['macroId']=='windbomb']

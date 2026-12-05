@@ -213,5 +213,36 @@
       ],
       "installedRuntimeCommit": "b778271f"
     }
-  ]
+  ],
+  "cemuPR29Research": {
+    "date": "2026-12-05",
+    "sourceCommit": "a5f22a2119b5e590e0ad40390911140d97e0c8a4",
+    "reference": "games/botw/assets/macros/research/cemu-pr29-reference.json",
+    "shippedAsBuiltin": false,
+    "automaticTestsPassed": 5,
+    "cases": [
+      {
+        "sourceCommit": "29a0b27",
+        "variant": "probe-cemu-pr29",
+        "fps": 30,
+        "sampledSequenceCompleted": true,
+        "userProfileUnchanged": true,
+        "frames": 176,
+        "validTechniqueSetup": false,
+        "techniqueSuccess": null,
+        "reason": "Fresh Great Plateau save has no bomb runes or bow; excluded from technique acceptance."
+      },
+      {
+        "sourceCommit": "29a0b27",
+        "variant": "probe-cemu-pr29",
+        "fps": 30,
+        "sampledSequenceCompleted": true,
+        "userProfileUnchanged": true,
+        "frames": 175,
+        "validTechniqueSetup": false,
+        "techniqueSuccess": null,
+        "reason": "Historical full-equipment Hateno save loaded on flat ground; no valid ledge setup, excluded from launch acceptance."
+      }
+    ]
+  }
 }
