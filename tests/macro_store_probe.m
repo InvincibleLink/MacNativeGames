@@ -17,6 +17,10 @@ int main(int argc,char **argv){@autoreleasepool{
         }
     }
     NSMutableDictionary *copy=[MNGMacroStore copyJSON:s.items[1]];NSString *original=s.items[1][@"variant"][@"name"];
+    NSMutableDictionary *badRate=[MNGMacroStore copyJSON:copy];NSString *rateError=nil;
+    badRate[@"variant"][@"execution"]=@{@"fpsLimit":@60};assert(![s compile:badRate error:&rateError]);
+    badRate[@"variant"][@"execution"]=@{@"fpsLimit":@30};assert([s compile:badRate error:&rateError]);
+    badRate[@"variant"][@"execution"]=@"30";assert(![s compile:badRate error:&rateError]);
     copy[@"variant"][@"id"]=@"copy-test";
     copy[@"variant"][@"name"]=@"copy";assert([s.items[1][@"variant"][@"name"] isEqual:original]);
     [s.items addObject:copy];assert([s checkpoint:copy]);NSString *revision=copy[@"variant"][@"revisionId"];

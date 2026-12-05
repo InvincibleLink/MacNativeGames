@@ -14,6 +14,7 @@ int runtime_macros_visible(void) MNG_MACRO_OPTIONAL;
 void runtime_macros_set_visible(int visible) MNG_MACRO_OPTIONAL;
 void runtime_macros_frame(uint64_t ns) MNG_MACRO_OPTIONAL;
 double runtime_macros_speed(void) MNG_MACRO_OPTIONAL;
+int runtime_macros_fps_limit(void) MNG_MACRO_OPTIONAL;
 void runtime_macros_input(uint64_t *buttons,int32_t *lx,int32_t *ly,int32_t *rx,int32_t *ry) MNG_MACRO_OPTIONAL;
 void runtime_macros_bow(int state) MNG_MACRO_OPTIONAL;
 int runtime_macros_command(const char *line) MNG_MACRO_OPTIONAL;

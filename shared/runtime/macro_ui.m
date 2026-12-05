@@ -168,7 +168,7 @@ static NSString *eventText(NSDictionary *e) {
     [self addSubview:label(@"轮间隔",NSMakeRect(420,132,52,20))];self.gapField=field(@"1",NSMakeRect(475,128,60,25));[self addSubview:self.gapField];
     self.policyPicker=[[NSPopUpButton alloc] initWithFrame:NSMakeRect(548,128,150,25)];[self.policyPicker addItemsWithTitles:@[@"叠加输入",@"接管指定通道",@"真人接管停止"]];[self addSubview:self.policyPicker];
     self.enhanced=[NSButton checkboxWithTitle:@"状态增强" target:nil action:nil];self.enhanced.frame=NSMakeRect(710,128,100,25);self.enhanced.state=self.owner.session.enhanced;[self addSubview:self.enhanced];
-    [self addSubview:button(@"输入接管",self,@selector(inputChannels:),NSMakeRect(822,128,105,25))];
+    [self addSubview:button(@"执行设置",self,@selector(inputChannels:),NSMakeRect(822,128,105,25))];
     NSScrollView *scroll=[[NSScrollView alloc] initWithFrame:NSMakeRect(18,164,w-36,h-370)];scroll.hasVerticalScroller=YES;scroll.borderType=NSBezelBorder;
     self.table=[[NSTableView alloc] initWithFrame:scroll.bounds];self.table.rowHeight=27;self.table.allowsMultipleSelection=YES;self.table.delegate=self;self.table.dataSource=self;self.table.target=self;self.table.doubleAction=@selector(editEvent:);
     for(NSArray *definition in @[@[@"index",@"步骤",@50],@[@"action",@"输入事件（双击编辑）",@(w-310)],@[@"gap",@"间隔",@85],@[@"at",@"累计",@85]]){
@@ -360,11 +360,15 @@ static NSString *eventText(NSDictionary *e) {
     [self.owner record:@"segment"];
 }
 - (void)inputChannels:(id)sender {
-    (void)sender;NSAlert *a=[NSAlert new];a.messageText=@"宏执行时保留真人摇杆输入";a.informativeText=@"勾选的轴交给玩家操作，原始录制不变。其他有指令的轴继续由宏控制。";
-    NSView *v=[[NSView alloc] initWithFrame:NSMakeRect(0,0,440,80)];NSMutableArray *checks=[NSMutableArray array];NSArray *names=@[@"LX 左右移动",@"LY 前后移动",@"RX 水平视角",@"RY 垂直视角"];
+    (void)sender;NSAlert *a=[NSAlert new];a.messageText=@"输入与执行帧率";a.informativeText=@"勾选的轴交给玩家操作。稳帧仅在本版本运行时生效，完成或停止后恢复游戏原帧率设置。";
+    NSView *v=[[NSView alloc] initWithFrame:NSMakeRect(0,0,440,120)];NSMutableArray *checks=[NSMutableArray array];NSArray *names=@[@"LX 左右移动",@"LY 前后移动",@"RX 水平视角",@"RY 垂直视角"];
     NSArray *passed=self.draft[@"variant"][@"input"][@"passthroughAxes"];
-    for(int j=0;j<4;j++){NSButton *b=[NSButton checkboxWithTitle:names[j] target:nil action:nil];b.frame=NSMakeRect((j%2)*220,45-(j/2)*35,215,25);b.state=[passed containsObject:@(j)];[v addSubview:b];[checks addObject:b];}a.accessoryView=v;[a addButtonWithTitle:@"应用"];[a addButtonWithTitle:@"取消"];if([a runModal]!=NSAlertFirstButtonReturn)return;
-    [self remember];NSMutableArray *axes=[NSMutableArray array];for(int j=0;j<4;j++)if([checks[j] state])[axes addObject:@(j)];self.draft[@"variant"][@"input"][@"passthroughAxes"]=axes;self.statusField.stringValue=@"已设置手动摇杆通道，原始事件仍保留。";
+    for(int j=0;j<4;j++){NSButton *b=[NSButton checkboxWithTitle:names[j] target:nil action:nil];b.frame=NSMakeRect((j%2)*220,85-(j/2)*35,215,25);b.state=[passed containsObject:@(j)];[v addSubview:b];[checks addObject:b];}
+    NSButton *steady=[NSButton checkboxWithTitle:@"执行期间保持 30 FPS（风弹建议）" target:nil action:nil];steady.frame=NSMakeRect(0,5,430,25);steady.state=[self.draft[@"variant"][@"execution"][@"fpsLimit"] intValue]==30;[v addSubview:steady];
+    a.accessoryView=v;[a addButtonWithTitle:@"应用"];[a addButtonWithTitle:@"取消"];if([a runModal]!=NSAlertFirstButtonReturn)return;
+    [self remember];NSMutableArray *axes=[NSMutableArray array];for(int j=0;j<4;j++)if([checks[j] state])[axes addObject:@(j)];self.draft[@"variant"][@"input"][@"passthroughAxes"]=axes;
+    NSMutableDictionary *execution=[self.draft[@"variant"][@"execution"] mutableCopy]?:[NSMutableDictionary dictionary];execution[@"fpsLimit"]=steady.state?@30:@0;self.draft[@"variant"][@"execution"]=execution;
+    self.statusField.stringValue=@"已设置手动输入与执行帧率；原始事件仍保留。";
 }
 - (BOOL)prepare {
     double fps,repeat,gap;
@@ -447,6 +451,7 @@ static NSString *eventText(NSDictionary *e) {
     NSDictionary *other=others[(NSUInteger)pick.indexOfSelectedItem][@"variant"];NSArray *events=other[@"timeline"][@"events"];NSMutableString *text=[NSMutableString stringWithFormat:@"当前：%@\n比较：%@\n",self.nameField.stringValue,other[@"name"]];
     for(NSUInteger i=0;i<MAX(self.events.count,events.count);i++){NSMutableDictionary *left=i<self.events.count?[self.events[i] mutableCopy]:nil,*right=i<events.count?[events[i] mutableCopy]:nil;[left removeObjectForKey:@"id"];[right removeObjectForKey:@"id"];if(![left isEqual:right])[text appendFormat:@"\n步骤 %lu\n  %@ @ %@\n  %@ @ %@\n",(unsigned long)i+1,left?eventText(left):@"无",left[@"at"]?:@"-",right?eventText(right):@"无",right[@"at"]?:@"-"];}
     [text appendFormat:@"\n当前循环：%@\n比较循环：%@\n当前参考条件：%@\n比较参考条件：%@\n当前计时：%@ / %@ FPS\n比较计时：%@ / %@ FPS",self.draft[@"variant"][@"repeat"],other[@"repeat"],self.draft[@"variant"][@"reference"],other[@"reference"],self.draft[@"variant"][@"timeline"][@"unit"],self.draft[@"variant"][@"timeline"][@"referenceFps"],other[@"timeline"][@"unit"],other[@"timeline"][@"referenceFps"]];
+    [text appendFormat:@"\n当前执行设置：%@\n比较执行设置：%@",self.draft[@"variant"][@"execution"]?:@{@"fpsLimit":@0},other[@"execution"]?:@{@"fpsLimit":@0}];
     NSAlert *result=[NSAlert new];result.messageText=@"版本差异";NSScrollView *scroll=[[NSScrollView alloc] initWithFrame:NSMakeRect(0,0,580,360)];scroll.hasVerticalScroller=YES;NSTextView *view=[[NSTextView alloc] initWithFrame:scroll.bounds];view.editable=NO;view.string=text;scroll.documentView=view;result.accessoryView=scroll;[result runModal];
 }
 - (void)bindings:(id)sender {

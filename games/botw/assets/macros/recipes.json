@@ -3,107 +3,107 @@
     "key": "ledge",
     "macroId": "windbomb",
     "name": "风弹",
-    "scene": "高台前跳，初始选圆弹",
+    "scene": "持盾前跳：站在可进入林克时间的台沿，装备弓箭",
     "sources": [
       {
-        "title": "北通：一键风弹宏（两张连续截图）",
-        "url": "https://www.sohu.com/a/365769553_520297",
-        "timing": "相邻按下起点间隔与每个按钮的按住时长分别换算；原图跳跃 B 转为默认 Switch X。 本机菜单适配：两次上键延长到400ms，后续动作各顺延200ms，让切换肩键完整处于菜单内；未宣称原图具有此时序。"
+        "title": "EnjoyLeole：CEMU PR29 原始指令",
+        "url": "https://github.com/CemuUser8/mouse2joystick_custom_CEMU/pull/29/commits/a5f22a2119b5e590e0ad40390911140d97e0c8a4",
+        "timing": "沿用先定位圆弹、右杆切弹及两次菜单的累计时序；Switch 适配为菜单退场后持盾前跳，起跳后50ms放圆弹、250ms拉弓，拉弓前松盾，移除B收弓。"
       },
       {
-        "title": "Alexanderhyperbeam：风弹原理、起手与朝向排错",
+        "title": "Alexanderhyperbeam：持盾前跳与炸弹碰撞原理",
         "url": "https://www.reddit.com/r/Breath_of_the_Wild/comments/fkj93z",
-        "timing": "物体撞击而非爆炸伤害提供有效加速；台沿、方向与首颗炸弹的相对位置需要固定场景校准。"
+        "timing": "前跳后立即放首弹，再拉弓；加速来自方弹撞击。持盾只覆盖起跳，松盾后不依赖达尔克尔防护。"
       }
     ],
     "tips": [
-      "预先选择圆弹，装备弓和箭，贴近可前跳进入林克时间的台沿；优先用正北/东北等八向朝向。",
-      "自动前推与前跳；圆弹→拉弓→按住上+ZR选方弹→关闭菜单放方弹→按住上+ZL选圆弹→关闭菜单引爆。",
-      "按真实毫秒执行并保留重叠；30/60 仅记录采样参考。保持视角稳定，物理效果仍需固定站位验收。",
-      "切换肩键先松开，再关闭菜单，避免 ZL 落到菜单外变为持盾；目前仍未通过本机屋顶风弹技巧验收。"
+      "站在能前跳进入林克时间的台沿，装备弓和箭、两种炸弹均可用；优先选择八向朝向并稳定视角。",
+      "自动定位圆弹，等待菜单退场，持盾前跳→立即放圆弹→松盾拉弓→右杆选方弹并放出→切圆弹引爆。",
+      "宏约4秒。发生推进后自行开滑翔伞；第一次放弹前不要移动或改变视角。",
+      "执行期间临时保持30FPS，完成、停止或失焦后恢复原游戏帧率；初始之塔固定台沿已有两组30帧推进，其他台沿仍需试错。"
     ],
     "variants": [
       {
         "id": "30帧·悬崖实验",
-        "name": "30帧·悬崖",
+        "name": "持盾前跳",
         "referenceFps": 30,
         "buttonTitle": "风弹"
       },
       {
         "id": "60帧·悬崖实验",
-        "name": "60帧·悬崖",
-        "referenceFps": 60,
-        "buttonTitle": "风弹 · 60帧参考"
+        "name": "高帧率兼容",
+        "referenceFps": 30,
+        "buttonTitle": "风弹 · 高帧率兼容"
       }
     ],
     "pulses": [
       {
-        "atMs": 100,
-        "holdMs": 120,
-        "buttons": [
-          "X"
-        ],
-        "note": "前跳"
-      },
-      {
-        "atMs": 500,
-        "holdMs": 120,
-        "buttons": [
-          "L"
-        ],
-        "note": "放圆弹"
-      },
-      {
-        "atMs": 580,
-        "holdMs": 120,
-        "buttons": [
-          "ZR"
-        ],
-        "note": "拉弓进入林克时间"
-      },
-      {
-        "atMs": 680,
-        "holdMs": 400,
+        "atMs": 0,
+        "holdMs": 800,
         "buttons": [
           "UP"
         ],
-        "note": "保持技能菜单"
+        "note": "先定位圆弹"
       },
       {
-        "atMs": 830,
-        "holdMs": 120,
+        "atMs": 900,
+        "holdMs": 400,
+        "buttons": [
+          "ZL"
+        ],
+        "note": "持盾准备前跳，拉弓前松开"
+      },
+      {
+        "atMs": 1100,
+        "holdMs": 100,
+        "buttons": [
+          "X"
+        ],
+        "note": "持盾前跳"
+      },
+      {
+        "atMs": 1150,
+        "holdMs": 100,
+        "buttons": [
+          "L"
+        ],
+        "note": "起跳后立即放圆弹"
+      },
+      {
+        "atMs": 1350,
+        "holdMs": 100,
         "buttons": [
           "ZR"
         ],
-        "note": "菜单内向右选方弹"
+        "note": "轻按拉弓进入林克时间"
       },
       {
-        "atMs": 1130,
-        "holdMs": 130,
+        "atMs": 2100,
+        "holdMs": 300,
+        "buttons": [
+          "UP"
+        ],
+        "note": "方弹菜单"
+      },
+      {
+        "atMs": 2700,
+        "holdMs": 100,
         "buttons": [
           "L"
         ],
         "note": "放方弹"
       },
       {
-        "atMs": 1230,
-        "holdMs": 400,
+        "atMs": 3100,
+        "holdMs": 300,
         "buttons": [
           "UP"
         ],
-        "note": "保持技能菜单"
+        "note": "圆弹菜单"
       },
       {
-        "atMs": 1380,
-        "holdMs": 130,
-        "buttons": [
-          "ZL"
-        ],
-        "note": "菜单内向左选圆弹"
-      },
-      {
-        "atMs": 1730,
-        "holdMs": 73,
+        "atMs": 3500,
+        "holdMs": 100,
         "buttons": [
           "L"
         ],
@@ -112,21 +112,68 @@
     ],
     "axes": [
       {
-        "atMs": 0,
+        "atMs": 100,
+        "values": {
+          "2": -32767,
+          "3": 0
+        },
+        "note": "菜单移至最左侧圆弹"
+      },
+      {
+        "atMs": 700,
+        "values": {
+          "2": 0
+        },
+        "note": "退出前归中右杆"
+      },
+      {
+        "atMs": 1000,
         "values": {
           "0": 0,
           "1": 32767
         },
-        "note": "持续朝前，保留前跳惯性"
+        "note": "提前前推，避免原地跳或走出台沿"
       },
       {
-        "atMs": 750,
+        "atMs": 2200,
+        "values": {
+          "2": 32767
+        },
+        "note": "菜单内向右选方弹"
+      },
+      {
+        "atMs": 2300,
+        "values": {
+          "2": 0
+        },
+        "note": "退出前归中右杆"
+      },
+      {
+        "atMs": 3200,
+        "values": {
+          "2": -32767
+        },
+        "note": "菜单内向左选圆弹"
+      },
+      {
+        "atMs": 3300,
+        "values": {
+          "2": 0
+        },
+        "note": "退出前归中右杆"
+      },
+      {
+        "atMs": 3900,
         "values": {
           "1": 0
         },
         "note": "结束前推"
       }
-    ]
+    ],
+    "revisionId": "builtin-2026-12-06-fronthop-1",
+    "execution": {
+      "fpsLimit": 30
+    }
   },
   {
     "key": "tcr-ledge",

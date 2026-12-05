@@ -62,6 +62,18 @@ int main(int argc,char **argv){@autoreleasepool{
     NSString *error=nil;assert([macroUI.session.store compile:recorded error:&error]);
     assert([recorded[@"variant"][@"timeline"][@"duration"] unsignedLongLongValue]>180000);
     [macroUI.session.store.items addObject:recorded];assert([macroUI.session.store checkpoint:recorded]);
-    puts("pass: actual macro UI, batch editing, undo, variants, input hook, cancellation and slow recording");
+    NSMutableDictionary *steady=[MNGMacroStore copyJSON:recorded];
+    steady[@"variant"][@"execution"]=@{@"fpsLimit":@30};
+    steady[@"variant"][@"timeline"]=[@{@"unit":@"microsecond",@"referenceFps":@30,@"duration":@200000,@"events":@[@{@"id":@"a",@"at":@0,@"down":@[@"A"]},@{@"id":@"b",@"at":@100000,@"up":@[@"A"]}]} mutableCopy];
+    steady[@"variant"][@"input"]=@{@"policy":@"takeover",@"ownedButtons":@[@"A"],@"ownedAxes":@[]};
+    for(int mode=0;mode<4;mode++){
+        assert([macroUI.session run:steady]&&runtime_macros_fps_limit()==30);
+        if(mode==0)[macroUI.session stop:@"rate probe stop"];
+        else if(mode==1)runtime_macros_suspend("rate probe focus loss");
+        else if(mode==2)for(int i=0;i<30;i++){fakeNS+=33333333;runtime_macros_frame(fakeNS);uint64_t buttons=0;int32_t axes[4]={0};runtime_macros_input(&buttons,&axes[0],&axes[1],&axes[2],&axes[3]);}
+        else {uint64_t buttons=0;int32_t axes[4]={0};fakeNS+=33333333;runtime_macros_frame(fakeNS);runtime_macros_input(&buttons,&axes[0],&axes[1],&axes[2],&axes[3]);fakeNS+=300000000;runtime_macros_frame(fakeNS);runtime_macros_input(&buttons,&axes[0],&axes[1],&axes[2],&axes[3]);assert([macroUI.session.statistics[@"status"] intValue]==MACRO_FAILED);}
+        assert(runtime_macros_fps_limit()==0);
+    }
+    puts("pass: actual macro UI, batch editing, undo, variants, input hook, cancellation, slow recording and scoped frame pacing");
     [w orderOut:nil];
 }return 0;}

@@ -24,6 +24,7 @@ static MacroRecorder recorder, recentRecorder, executionRecorder;
 static BOOL traceTruncated;
 static _Atomic uint64_t inputEpoch, lastFrameNS, frameInterval;
 static _Atomic uint32_t speedPPM=1000000;
+static _Atomic int playbackFps;
 static _Atomic int attached, pointerActive, bowState=-1, suppressGyro, busy;
 static _Atomic unsigned blockedContexts;
 static _Atomic int holdMode;
@@ -68,7 +69,7 @@ static NSDictionary *inputObject(MacroInput in) {
     double reference=[snapshot[@"variant"][@"timeline"][@"referenceFps"] doubleValue];
     MacroProgram program=compiled.program;
     pthread_mutex_lock(&macroLock);clearRecent();BOOL ok=macro_engine_start(&engine,&program);
-    if(ok){traceTruncated=!macro_record_init(&executionRecorder,8192,1);if(traceTruncated){executionRecorder.count=0;executionRecorder.active=0;}}pthread_mutex_unlock(&macroLock);
+    if(ok){atomic_store(&playbackFps,[snapshot[@"variant"][@"execution"][@"fpsLimit"] intValue]);traceTruncated=!macro_record_init(&executionRecorder,8192,1);if(traceTruncated){executionRecorder.count=0;executionRecorder.active=0;}}pthread_mutex_unlock(&macroLock);
     if(!ok){self.message=@"无法启动宏";return NO;}
     NSData *content=[NSJSONSerialization dataWithJSONObject:snapshot options:NSJSONWritingSortedKeys error:nil];unsigned char digest[CC_SHA256_DIGEST_LENGTH];char hex[65];
     CC_SHA256(content.bytes,(CC_LONG)content.length,digest);for(int i=0;i<32;i++)snprintf(hex+2*i,3,"%02x",(unsigned)digest[i]);
@@ -80,7 +81,7 @@ static NSDictionary *inputObject(MacroInput in) {
 }
 - (void)stop:(NSString *)reason {
     pthread_mutex_lock(&macroLock);if(engine.status==MACRO_RUNNING){if(engine.started)replacementRelease=1;macro_engine_stop(&engine,"stopped");}recorder.active=0;executionRecorder.active=0;pthread_mutex_unlock(&macroLock);
-    self.message=reason;atomic_store(&speedPPM,1000000);[self poll];
+    self.message=reason;atomic_store(&speedPPM,1000000);atomic_store(&playbackFps,0);[self poll];
     atomic_store(&busy,self.recording);
 }
 - (BOOL)beginRecording:(double)speed {
@@ -151,7 +152,7 @@ static NSDictionary *inputObject(MacroInput in) {
 - (NSDictionary *)statistics {
     pthread_mutex_lock(&macroLock);
     NSDictionary *state=@{@"status":@(engine.status),@"step":@(engine.cursor),@"steps":@(engine.program.count),@"cycle":@(engine.cycle),
-        @"reason":@(engine.reason?:"idle"),@"conditionWaiting":@(engine.waiting),@"conditionFallbacks":@(engine.condition_fallbacks),@"recordActive":@(recorder.active),@"samples":@(recorder.count),@"speed":@(runtime_macros_speed()),@"inputEpoch":@(atomic_load(&inputEpoch)),@"blockedContexts":@(atomic_load(&blockedContexts)),@"traceTruncated":@(traceTruncated),@"output":inputObject(engine.output),@"observedFps":@(atomic_load(&frameInterval)?1e9/atomic_load(&frameInterval):0)};
+        @"reason":@(engine.reason?:"idle"),@"conditionWaiting":@(engine.waiting),@"conditionFallbacks":@(engine.condition_fallbacks),@"recordActive":@(recorder.active),@"samples":@(recorder.count),@"speed":@(runtime_macros_speed()),@"fpsLimit":@(runtime_macros_fps_limit()),@"inputEpoch":@(atomic_load(&inputEpoch)),@"blockedContexts":@(atomic_load(&blockedContexts)),@"traceTruncated":@(traceTruncated),@"output":inputObject(engine.output),@"observedFps":@(atomic_load(&frameInterval)?1e9/atomic_load(&frameInterval):0)};
     pthread_mutex_unlock(&macroLock);return state;
 }
 - (void)poll {
@@ -186,7 +187,7 @@ void runtime_macros_attach(void *host,void(*pointer_changed)(void)) {
 }
 void runtime_macros_suspend(const char *reason) {
     pthread_mutex_lock(&macroLock);if(engine.status==MACRO_RUNNING)macro_engine_stop(&engine,reason?:"suspended");recorder.active=0;executionRecorder.active=0;clearRecent();pthread_mutex_unlock(&macroLock);
-    atomic_store(&speedPPM,1000000);atomic_store(&pointerActive,0);atomic_store(&busy,0);
+    atomic_store(&speedPPM,1000000);atomic_store(&playbackFps,0);atomic_store(&pointerActive,0);atomic_store(&busy,0);
     if(NSThread.isMainThread)mng_macros_ui_command(@"suspend");else dispatch_async(dispatch_get_main_queue(),^{mng_macros_ui_command(@"suspend");});
 }
 int runtime_macros_pointer(void){return atomic_load(&pointerActive);}
@@ -194,6 +195,7 @@ int runtime_macros_gyro_suppressed(void){return atomic_load(&suppressGyro)&&atom
 void mng_macros_set_pointer(int active){if(active&&!atomic_load(&pointerActive)){pthread_mutex_lock(&macroLock);clearRecent();pthread_mutex_unlock(&macroLock);}atomic_store(&pointerActive,active);}
 void runtime_macros_show(void){dispatch_async(dispatch_get_main_queue(),^{mng_macros_open_editor();});}
 double runtime_macros_speed(void){return atomic_load(&speedPPM)/1000000.0;}
+int runtime_macros_fps_limit(void){return atomic_load(&playbackFps);}
 void runtime_macros_frame(uint64_t ns){
     if(!atomic_load(&attached))return;
     atomic_fetch_add(&inputEpoch,1);uint64_t last=atomic_exchange(&lastFrameNS,ns);
@@ -221,6 +223,7 @@ void runtime_macros_input(uint64_t *buttons,int32_t *lx,int32_t *ly,int32_t *rx,
     else if(replacementRelease!=2||epoch!=replacementEpoch){replacementRelease=0;result=macro_engine_read(&engine,ns,epoch,live,known,truth);}
     if(executionRecorder.active){size_t previous=executionRecorder.head;macro_record_push(&executionRecorder,ns,epoch,1000000,result);if(previous!=executionRecorder.head)traceTruncated=YES;if(engine.status!=MACRO_RUNNING)executionRecorder.active=0;}
     atomic_store(&busy,engine.status==MACRO_RUNNING||recorder.active);
+    if(engine.status!=MACRO_RUNNING)atomic_store(&playbackFps,0);
     if(getenv("TOTK_MACRO_TRACE")&&(engine.status==MACRO_RUNNING||recorder.active)){
         static uint64_t last=UINT64_MAX;if(last!=epoch){last=epoch;fprintf(stderr,"[macro-input] ns=%llu epoch=%llu step=%zu buttons=%llx axes=%d,%d,%d,%d\n",(unsigned long long)ns,(unsigned long long)epoch,engine.cursor,(unsigned long long)result.buttons,result.axes[0],result.axes[1],result.axes[2],result.axes[3]);}
     }

@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import plistlib
@@ -28,6 +29,8 @@ def main():
     parser.add_argument('--variant', default='30帧·悬崖实验')
     parser.add_argument('--fps', type=int, choices=(30, 60), default=30)
     parser.add_argument('--hold-seconds', type=int, default=0)
+    parser.add_argument('--no-frame-capture', action='store_true', help='measure a repeat without consecutive GPU readbacks; retains before/after window images')
+    parser.add_argument('--sparse-frame-capture', action='store_true', help='capture one game frame every 200ms to reduce diagnostic overhead at 60 FPS')
     parser.add_argument('--prepare', type=Path, help='private-session commands; pause <seconds> is interpreted by this script')
     parser.add_argument('--wait-for-start', action='store_true', help='allow up to 10 minutes to prepare the private scene, then create <probe>/start')
     args = parser.parse_args()
@@ -36,6 +39,11 @@ def main():
     catalog = json.loads(args.catalog.read_text())
     if not isinstance(catalog, list) or not any(i['variant']['id'] == args.variant for i in catalog):
         parser.error('variant must exist in the supplied catalog')
+    timeline = next(i['variant']['timeline'] for i in catalog if i['variant']['id'] == args.variant)
+    duration = timeline['duration'] / (1e6 if timeline['unit'] == 'microsecond' else timeline['referenceFps'])
+    observations = math.ceil(max(6, duration + 2) * 10)
+    if observations > 300:
+        parser.error('observation is limited to 30 seconds')
     for item in catalog:
         item['variant']['source'] = 'user-probe'  # prevent installed builtins replacing this exact private snapshot
     info = plistlib.loads((args.app / 'Contents/Info.plist').read_bytes())
@@ -44,6 +52,8 @@ def main():
     work = Path(tempfile.mkdtemp(prefix='mng-technique-'))
     print(f'Probe: {work}', flush=True)
     report = dict(sourceCommit=info.get('MNGSourceCommit'), fps=args.fps, variant=args.variant,
+                  consecutiveFrames=not args.no_frame_capture and not args.sparse_frame_capture,
+                  captureMode='none' if args.no_frame_capture else 'sparse' if args.sparse_frame_capture else 'consecutive',
                   techniqueSuccess=None, judgment='Manual review of frames and positions required.')
     report['catalogSHA256'] = hashlib.sha256(json.dumps(catalog, sort_keys=True).encode()).hexdigest()
     (work / 'catalog.json').write_text(json.dumps(catalog, ensure_ascii=False, indent=2))
@@ -87,6 +97,7 @@ def main():
             return log.read_text(errors='replace') if log.exists() else ''
 
         game = None
+        expected_frames = 0
         awake = subprocess.Popen(['caffeinate', '-du'])
         try:
             with log.open('w') as output:
@@ -103,7 +114,7 @@ def main():
                     raise RuntimeError('player position did not initialize; no attempt executed')
                 # Initialization of the actor precedes the end of the loading screen.
                 time.sleep(12)
-                send('macro hide', 'survey pose before', f'wshot {work / "before.png"}')
+                send('macro hide', 'macro status', 'survey pose before', f'wshot {work / "before.png"}')
                 time.sleep(1)
                 if args.wait_for_start:
                     print(f'Private scene ready; create {work / "start"} after preparing it.', flush=True)
@@ -122,14 +133,35 @@ def main():
                             time.sleep(seconds)
                         elif line and not line.startswith('#'):
                             send(line)
-                send('survey pos attempt_before', f'macro select {args.variant}', 'macro run',
-                     f'ashotn 60 {work}/a-%d.png')
-                for i in range(60):
+                send('survey pos attempt_before', f'macro select {args.variant}', 'macro run')
+                captures = 0
+                expected_frames = 0
+                if not args.no_frame_capture:
+                    send(f'ashot {work}/a-0.png' if args.sparse_frame_capture else f'ashotn 60 {work}/a-%d.png')
+                    captures = 1
+                    expected_frames = 1 if args.sparse_frame_capture else 60
+                batch_ticks = math.ceil((60 / args.fps + .1) * 10)
+                for i in range(observations):
                     time.sleep(.1)
                     send(f'survey pos attempt_{i}')
-                    if i in (20, 40):
-                        send(f'ashotn 60 {work}/{"b" if i == 20 else "c"}-%d.png')
+                    if i in (15,35):
+                        send('macro status')
+                    if not args.no_frame_capture and args.sparse_frame_capture and (i + 1) % 2 == 0:
+                        send(f'ashot {work}/a-{(i + 1) // 2}.png')
+                        expected_frames += 1
+                    elif not args.no_frame_capture and not args.sparse_frame_capture and (i + 1) % batch_ticks == 0 and i + 1 < observations:
+                        prefix = chr(97 + captures) if captures < 26 else f'batch{captures}'
+                        send(f'ashotn 60 {work}/{prefix}-%d.png')
+                        captures += 1
+                        expected_frames += 60
                 send('macro status', 'survey pose after', f'wshot {work / "after.png"}')
+                # Commands and PNG encoding are asynchronous. Do not close before the
+                # final observation exists, even when no interactive hold was requested.
+                deadline = time.monotonic() + 8
+                while game.poll() is None and time.monotonic() < deadline:
+                    if (work / 'after.png').exists() and len(list(work.glob('*-*.png'))) == expected_frames:
+                        break
+                    time.sleep(.1)
                 print('Attempt captured; holding private session.', flush=True)
                 deadline = time.monotonic() + args.hold_seconds
                 while game.poll() is None and time.monotonic() < deadline:
@@ -147,14 +179,29 @@ def main():
             awake.terminate()
             awake.wait(timeout=5)
             report['userProfileUnchanged'] = manifest(args.profile) == before
-            report['frameCount'] = len(list(work.glob('[abc]-*.png')))
+            report['frameCount'] = len(list(work.glob('*-*.png')))
+            report['expectedFrames'] = expected_frames
+            trace = [tuple(map(int, values)) for values in re.findall(r'\[macro-input\] ns=(\d+) epoch=(\d+)', textlog())]
+            if len(trace) > 1 and trace[-1][0] > trace[0][0]:
+                report['macroObservedFps'] = (trace[-1][1]-trace[0][1]) * 1e9 / (trace[-1][0]-trace[0][0])
+            report['positions'] = [dict(tag=tag, ns=int(ns), xyz=list(map(float, xyz.split(','))))
+                for tag, xyz, ns in re.findall(
+                    r'tag=(attempt_(?:before|\d+)) status=position .*?xyz=([-\d.,]+) .*?ns=(\d+)', textlog())]
+            speeds = []
+            for a, b in zip(report['positions'], report['positions'][1:]):
+                dt = (b['ns'] - a['ns']) / 1e9
+                if dt > 0:
+                    speeds.append(math.hypot(b['xyz'][0]-a['xyz'][0], b['xyz'][2]-a['xyz'][2]) / dt)
+            # Supporting evidence only: damage knockback can also produce speed.
+            # Keep techniqueSuccess unset until the bomb collision is reviewed.
+            report['maxObservedHorizontalSpeed'] = max(speeds, default=0)
             report['inputStates'] = [json.loads(line.split('[macros] ', 1)[1]) for line in textlog().splitlines()
                                      if line.startswith('[macros] {')]
             if not report.get('error') and (not report['inputStates'] or
                     report['inputStates'][-1].get('reason') != 'completed' or '[macro-input]' not in textlog()):
                 report['error'] = 'macro did not complete a sampled input sequence; this is not a trick attempt'
             (work / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
-            print(json.dumps(report, ensure_ascii=False, indent=2), flush=True)
+            print(json.dumps({k: v for k, v in report.items() if k != 'positions'}, ensure_ascii=False, indent=2), flush=True)
     return int(bool(report.get('error')) or not report['userProfileUnchanged'] or report.get('exitCode') != 0)
 
 

@@ -61,6 +61,8 @@ static BOOL uniqueVariants(NSArray *items){NSMutableSet *seen=[NSMutableSet set]
         if((item[@"name"]&&!string(item[@"name"]))||(v[@"buttonTitle"]&&!string(v[@"buttonTitle"]))||(v[@"revisionId"]&&!string(v[@"revisionId"]))||(v[@"source"]&&!string(v[@"source"]))||(v[@"enhanced"]&&!integer(v[@"enhanced"],1))||
            (ref&&(!dictionary(ref)||(ref[@"tips"]&&!strings(ref[@"tips"],64))||(ref[@"gameVersions"]&&!strings(ref[@"gameVersions"],16))||(ref[@"scene"]&&!string(ref[@"scene"])))))failure=@"Invalid names or preset hints";
     }
+    id execution=v[@"execution"],fps=dictionary(execution)?execution[@"fpsLimit"]:nil;
+    if(!failure&&execution&&(!dictionary(execution)||(fps&&(!integer(fps,30)||([fps intValue]!=0&&[fps intValue]!=30)))))failure=@"Playback FPS must follow the game (0) or hold 30 FPS";
     NSArray *events=array(t[@"events"])?t[@"events"]:nil;
     BOOL frames=[t[@"unit"] isEqual:@"input_frame"];
     if(!failure&&(!string(v[@"id"])||!string(v[@"name"])||!t||!input||!repeat||!events.count||events.count>MACRO_MAX_EVENTS||

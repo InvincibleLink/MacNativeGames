@@ -2297,6 +2297,10 @@ enum { MOVIE_WORD = 0x2cbef40 };
 enum { MOVIE_WORD = 0x1e565a8 };
 #endif
 int runtime_game_fps_limit(void) {
+    /* A macro owns only this temporary request, never the player's FPS setting.
+       Its session clears it on completion, failure, cancellation and focus loss. */
+    int macro = runtime_macros_fps_limit ? runtime_macros_fps_limit() : 0;
+    if (macro) return macro;
     static int on = -1; if (on < 0) { const char *e = getenv("TOTK_MOVIE_30"); on = !(e && !strcmp(e, "0")); }
     if (!on || !frame_step_main) return 0;
     uint64_t movie; memcpy(&movie, frame_step_main + MOVIE_WORD, 8);

@@ -36,7 +36,8 @@ class MacroCore(unittest.TestCase):
     def test_technique_action_contexts(self):
         catalog=json.loads((ROOT / 'games/botw/assets/macros/catalog.json').read_text())
         windbombs=[i['variant'] for i in catalog if i['macroId']=='windbomb']
-        self.assertEqual([v['name'] for v in windbombs], ['30帧·悬崖','60帧·悬崖'])
+        self.assertEqual([v['name'] for v in windbombs], ['持盾前跳','高帧率兼容'])
+        self.assertTrue(all(v['execution']['fpsLimit']==30 for v in windbombs))
         for item in catalog:
             if item['macroId'] not in ('windbomb','tcr','windbomb-relay'):
                 continue
@@ -45,11 +46,23 @@ class MacroCore(unittest.TestCase):
                 self.assertEqual(v['timeline']['unit'],'microsecond')
                 self.assertTrue(v['reference']['sources'])
                 self.assertEqual(v['repeat']['count'],1)
-                held=set();menu_switches=[];l_presses=0
+                held=set();axes={};menu_switches=[];stick_switches=[];l_presses=0;presses={}
                 for event in events:
                     if item['macroId'] in ('windbomb','windbomb-relay') and 'UP' in event.get('up',[]):
                         self.assertFalse(held & {'ZR','ZL'}, 'release switching shoulders before closing the rune menu')
                     held.difference_update(event.get('up', []));held.update(event.get('down', []))
+                    axes.update(event.get('axes',{}))
+                    for button in event.get('down',[]):
+                        presses.setdefault(button,[]).append(event['at'])
+                    if event.get('axes',{}).get('2'):
+                        self.assertIn('UP',held, 'rune selection must not turn the camera')
+                        stick_switches.append(event['axes']['2'])
+                    if item['macroId']=='windbomb' and 'UP' in event.get('up',[]):
+                        self.assertEqual(axes.get('2'),0, 'center the right stick before leaving the menu')
+                    if item['macroId']=='windbomb' and 'X' in event.get('down',[]):
+                        self.assertIn('ZL',held, 'use a front hop rather than a running jump')
+                    if item['macroId']=='windbomb' and 'ZR' in event.get('down',[]):
+                        self.assertNotIn('ZL',held, 'release shield protection before bow and bomb collision')
                     if 'L' in event.get('down', []):
                         l_presses+=1;self.assertNotIn('UP',held)
                     if 'UP' in held:
@@ -57,10 +70,18 @@ class MacroCore(unittest.TestCase):
                 self.assertFalse(held)
                 if item['macroId'] in ('windbomb','windbomb-relay'):
                     self.assertEqual(l_presses,3)
+                if item['macroId']=='windbomb-relay':
                     self.assertEqual(menu_switches,['ZR','ZL'])
                     self.assertFalse(any('2' in e.get('axes',{}) for e in events))
                 if item['macroId']=='windbomb':
-                    self.assertEqual(next(e['at'] for e in events if e.get('axes',{}).get('1')==0),750000)
+                    self.assertEqual(stick_switches,[-32767,32767,-32767])
+                    self.assertNotIn('B',presses)
+                    self.assertGreater(presses['L'][0],presses['X'][0])
+                    self.assertLessEqual(presses['L'][0]-presses['X'][0],66667, 'the first bomb must follow takeoff immediately')
+                    forward=next(e['at'] for e in events if e.get('axes',{}).get('1')==32767)
+                    self.assertGreater(presses['X'][0],forward)
+                    self.assertLessEqual(presses['X'][0]-forward,100000, 'avoid walking off the ledge before jumping')
+                    self.assertEqual(next(e['at'] for e in events if e.get('axes',{}).get('1')==0),3900000)
                 if item['macroId']=='tcr':
                     self.assertTrue(any(set(e.get('down',[])) >= {'ZR','Y'} for e in events))
                     self.assertNotIn('ZL',v['input']['ownedButtons'])
