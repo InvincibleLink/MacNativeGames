@@ -261,7 +261,31 @@
     "clock": "input_frame",
     "orderedPressSamplingGuard": true,
     "frameClockPrivateCatalogSuccesses": 2,
-    "frameClockFinalPackageVerified": false,
-    "installedRuntimeCommit": "db19f52"
+    "frameClockFinalPackageVerified": true,
+    "installedRuntimeCommit": "39908451",
+    "frameClockReviewedSuccesses": 3,
+    "finalPackage": {
+      "sourceCommit": "3990845",
+      "fpsSetting": 60,
+      "executionFps": 30.0,
+      "restoreFpsLimit": 0,
+      "maxObservedHorizontalSpeed": 48.02245286723238,
+      "horizontalDistance": 75.37359758685513,
+      "heightGain": 13.484436,
+      "userProfileUnchanged": true,
+      "pipelineChecks": 19150,
+      "pipelineFailures": 0,
+      "signatureAndSealPassed": true,
+      "embeddedCatalogMatchesSource": true
+    },
+    "finalPackageVideo": "docs/validation/game-macros/windbomb-frame-playback.mp4"
+  },
+  "airRelayResearch": {
+    "date": "2026-12-06",
+    "observations": "docs/validation/game-macros/relay-observations.json",
+    "cases": 6,
+    "reviewedSuccesses": 0,
+    "researchVariantsShipped": false,
+    "manualDynamicBrakingNotCalibrated": true
   }
 }
