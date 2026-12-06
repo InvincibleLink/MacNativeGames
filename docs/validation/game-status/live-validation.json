@@ -1,0 +1,62 @@
+{
+  "date": "2026-12-06",
+  "runtimeCommit": "dc47e85",
+  "gameVersion": "1.6.0",
+  "userProfileUnchanged": true,
+  "nativePanelText": [
+    "[player-status] /var/folders/mm/px2gkrk10mj9pcvgrs3rhj440000gq/T/mng-technique-3aszwc69/status-before.png written: 状态监测 · 拖动标题移动 | X  -1128.75  Z    951.47 | Y    152.02（世界高度） | 水平    0.0 m/s  升降   +0.0 | 合速    0.0 m/s  峰值    0.0 | 朝向 193.1° 南 · 移向 — | 位移    0.0 m  高差   -0.0 | 实际时间估速 · FPS 30",
+    "[player-status] /var/folders/mm/px2gkrk10mj9pcvgrs3rhj440000gq/T/mng-technique-3aszwc69/status-15.png written: 状态监测 · 拖动标题移动 | X  -1129.49  Z    954.65 | Y    152.38（世界高度） | 水平    5.3 m/s  升降   -0.7 | 合速    5.4 m/s  峰值    5.5 | 朝向 193.1° 南 · 移向 193.1° | 位移    3.3 m  高差   +0.4 | 实际时间估速 · FPS 29",
+    "[player-status] /var/folders/mm/px2gkrk10mj9pcvgrs3rhj440000gq/T/mng-technique-3aszwc69/status-35.png written: 状态监测 · 拖动标题移动 | X  -1131.06  Z    961.40 | Y    151.94（世界高度） | 水平    3.8 m/s  升降   +0.0 | 合速    3.8 m/s  峰值    5.6 | 朝向 193.1° 南 · 移向 193.1° | 位移   10.2 m  高差   -0.1 | 实际时间估速 · FPS 30",
+    "[player-status] /var/folders/mm/px2gkrk10mj9pcvgrs3rhj440000gq/T/mng-technique-3aszwc69/status-59.png written: 状态监测 · 拖动标题移动 | X  -1131.40  Z    962.83 | Y    151.95（世界高度） | 水平    0.0 m/s  升降   +0.0 | 合速    0.0 m/s  峰值    5.6 | 朝向 193.1° 南 · 移向 — | 位移   11.7 m  高差   -0.1 | 实际时间估速 · FPS 30"
+  ],
+  "coordinateChecks": [
+    {
+      "sample": 15,
+      "displayXYZ": [
+        -1129.49,
+        152.38,
+        954.65
+      ],
+      "surveyXYZ": [
+        -1129.48877,
+        152.383209,
+        954.649048
+      ],
+      "maxError": 0.003208999999998241
+    },
+    {
+      "sample": 35,
+      "displayXYZ": [
+        -1131.06,
+        151.94,
+        961.4
+      ],
+      "surveyXYZ": [
+        -1131.062378,
+        151.944702,
+        961.39978
+      ],
+      "maxError": 0.004702000000008866
+    },
+    {
+      "sample": 59,
+      "displayXYZ": [
+        -1131.4,
+        151.95,
+        962.83
+      ],
+      "surveyXYZ": [
+        -1131.395264,
+        151.946777,
+        962.830017
+      ],
+      "maxError": 0.004736000000093554
+    }
+  ],
+  "videoFrames": 31,
+  "statusImages": 4,
+  "note": "Raw helper frameCount included 4 status PNGs; counter subsequently fixed to distinguish game frames. Flat-ground movement only, not a windbomb technique test.",
+  "pipelineChecks": 19150,
+  "pipelineFailures": 0,
+  "signatureAndSealPassed": true
+}

@@ -31,6 +31,7 @@ def main():
     parser.add_argument('--hold-seconds', type=int, default=0)
     parser.add_argument('--no-frame-capture', action='store_true', help='measure a repeat without consecutive GPU readbacks; retains before/after window images')
     parser.add_argument('--sparse-frame-capture', action='store_true', help='capture one game frame every 200ms to reduce diagnostic overhead at 60 FPS')
+    parser.add_argument('--status-capture', action='store_true', help='capture the native player status overlay (requires statusshot in the installed runtime)')
     parser.add_argument('--prepare', type=Path, help='private-session commands; pause <seconds> is interpreted by this script')
     parser.add_argument('--wait-for-start', action='store_true', help='allow up to 10 minutes to prepare the private scene, then create <probe>/start')
     args = parser.parse_args()
@@ -95,6 +96,9 @@ def main():
             with commands.open('a') as out:
                 out.write('\n'.join(lines) + '\n')
 
+        def captured_frames():
+            return sum(bool(re.fullmatch(r'(?:[a-z]|batch\d+)-\d+\.png', p.name)) for p in work.glob('*.png'))
+
         def textlog():
             return log.read_text(errors='replace') if log.exists() else ''
 
@@ -118,6 +122,8 @@ def main():
                 time.sleep(12)
                 send('macro hide', 'macro status', 'survey pose before', f'wshot {work / "before.png"}')
                 time.sleep(1)
+                if args.status_capture:
+                    send(f'statusshot {work}/status-before.png')
                 if args.wait_for_start:
                     print(f'Private scene ready; create {work / "start"} after preparing it.', flush=True)
                     deadline = time.monotonic() + 600
@@ -151,6 +157,8 @@ def main():
                     send(f'survey pos attempt_{i}')
                     if i in (15,35):
                         send('macro status')
+                    if args.status_capture and i in (15,35,59):
+                        send(f'statusshot {work}/status-{i}.png')
                     if not args.no_frame_capture and args.sparse_frame_capture and (i + 1) % 2 == 0:
                         send(f'ashot {work}/a-{(i + 1) // 2}.png')
                         expected_frames += 1
@@ -164,7 +172,7 @@ def main():
                 # final observation exists, even when no interactive hold was requested.
                 deadline = time.monotonic() + 8
                 while game.poll() is None and time.monotonic() < deadline:
-                    if (work / 'after.png').exists() and len(list(work.glob('*-*.png'))) == expected_frames:
+                    if (work / 'after.png').exists() and captured_frames() == expected_frames:
                         break
                     time.sleep(.1)
                 print('Attempt captured; holding private session.', flush=True)
@@ -184,7 +192,7 @@ def main():
             awake.terminate()
             awake.wait(timeout=5)
             report['userProfileUnchanged'] = manifest(args.profile) == before
-            report['frameCount'] = len(list(work.glob('*-*.png')))
+            report['frameCount'] = captured_frames()
             report['expectedFrames'] = expected_frames
             trace = [tuple(map(int, values)) for values in re.findall(r'\[macro-input\] ns=(\d+) epoch=(\d+)', textlog())]
             if len(trace) > 1 and trace[-1][0] > trace[0][0]:
