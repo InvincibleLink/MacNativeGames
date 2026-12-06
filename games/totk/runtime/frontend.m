@@ -450,6 +450,9 @@ static void front_start_fullscreen(void){
  if(want&&!(window.styleMask&NSWindowStyleMaskFullScreen))
   dispatch_async(dispatch_get_main_queue(),^{if(!(window.styleMask&NSWindowStyleMaskFullScreen))[window toggleFullScreen:nil];});
 }
+#ifdef GAME_BOTW
+#include "botw_status.h"
+#endif
 /* zeldaVR: the headset's picture on the Mac window (user 2026-10-29: "屏幕 显示 类似vr 那种 两个屏幕"): both eyes side by side,
    the newest image the VR thread handed to the streamer (gfx/nvn/totk_vr.m vr_mirror_copy, an IOSurface, +1), as this
    view's layer contents over the game's picture, 60 times a second; hidden while there is none (VR off, not connected,
@@ -875,6 +878,8 @@ void runtime_front_run(void(*callback)(void)){
   {char word[16];fpsGraphEnabled=1;if(runtime_shared_setting_word("fps-graph.txt",word,sizeof word))fpsGraphEnabled=!!strncmp(word,"off",3);}
   TOTKFpsGraph *graph=[[TOTKFpsGraph alloc] initWithFrame:NSZeroRect];[box addSubview:graph];fpsGraphBox=graph;[graph setEnabled:fpsGraphEnabled];[box refresh];
 #ifdef GAME_BOTW
+  botwStatusBox=[[MNGBotwStatus alloc] initWithFrame:NSMakeRect(0,0,288,224)];
+  [window.contentView addSubview:botwStatusBox positioned:NSWindowBelow relativeTo:bootOverlay];[botwStatusBox position];
   if(runtime_macros_attach){runtime_macros_attach((__bridge void *)window.contentView,front_mouse_update);[window.contentView addSubview:bootOverlay positioned:NSWindowAbove relativeTo:nil];}
 #endif
   [window makeFirstResponder:window.contentView];[window center];

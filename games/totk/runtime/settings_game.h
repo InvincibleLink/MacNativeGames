@@ -791,6 +791,8 @@ static void settings_picture_rows(NSMutableArray<TOTKSettingRow *> *rows, int mo
 
 #ifdef GAME_BOTW
 static void settings_macro_rows(NSMutableArray<TOTKSettingRow *> *rows) {
+ TOTKSettingRow *status=settings_row(settings_text("显示状态悬浮窗","Show player status"),nil,nil,^int{return botw_status_visible();},^(int on){botw_status_set_visible(on);});status.page=SETTINGS_PAGE_INPUT;[rows addObject:status];
+ TOTKSettingRow *alpha=settings_row(settings_text("状态窗不透明度","Status opacity"),@[@"40%",@"60%",@"85%",@"100%"],@[@40,@60,@85,@100],^int{return botw_status_opacity();},^(int value){botw_status_set_opacity(value);});alpha.page=SETTINGS_PAGE_INPUT;[rows addObject:alpha];
  if(runtime_macros_show){
   if(runtime_macros_visible&&runtime_macros_set_visible){TOTKSettingRow *visible=settings_row(settings_text("显示快捷指令悬浮栏","Show macro toolbar"),nil,nil,^int{return runtime_macros_visible();},^(int on){runtime_macros_set_visible(on);});visible.page=SETTINGS_PAGE_INPUT;[rows addObject:visible];}
   TOTKSettingRow *macros=[TOTKSettingRow new];macros.title=settings_text("快捷指令与录制","Macros and recording");macros.page=SETTINGS_PAGE_INPUT;
