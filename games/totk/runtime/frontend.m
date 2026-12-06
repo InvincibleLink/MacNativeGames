@@ -878,7 +878,7 @@ void runtime_front_run(void(*callback)(void)){
   {char word[16];fpsGraphEnabled=1;if(runtime_shared_setting_word("fps-graph.txt",word,sizeof word))fpsGraphEnabled=!!strncmp(word,"off",3);}
   TOTKFpsGraph *graph=[[TOTKFpsGraph alloc] initWithFrame:NSZeroRect];[box addSubview:graph];fpsGraphBox=graph;[graph setEnabled:fpsGraphEnabled];[box refresh];
 #ifdef GAME_BOTW
-  botwStatusBox=[[MNGBotwStatus alloc] initWithFrame:NSMakeRect(0,0,288,224)];
+  botwStatusBox=[[MNGBotwStatus alloc] initWithFrame:NSMakeRect(0,0,288,170)];
   [window.contentView addSubview:botwStatusBox positioned:NSWindowBelow relativeTo:bootOverlay];[botwStatusBox position];
   if(runtime_macros_attach){runtime_macros_attach((__bridge void *)window.contentView,front_mouse_update);[window.contentView addSubview:bootOverlay positioned:NSWindowAbove relativeTo:nil];}
 #endif

@@ -281,6 +281,12 @@ void *runtime_input_override(const char *name){
    Bananza, Pokopia), ashot <path> (Breath of the Wild), and Tears of the Kingdom 1.4.3's diagnostics below. 1: it was one. */
 static int input_game_command(char *line) {
     if(runtime_macros_command&&runtime_macros_command(line))return 1;
+#ifdef GAME_BOTW
+    if(!strncmp(line,"statusshot ",11)) {
+        extern void runtime_front_status_shot(const char *path);
+        line[strcspn(line,"\r\n")]=0;runtime_front_status_shot(line+11);return 1;
+    }
+#endif
     int page, used = 0;
     if (sscanf(line, "settings %d %n", &page, &used) == 1 && used && !line[used]) {   /* "settings <page>": the panel on that page, -1 closed (tests) */
         fprintf(stderr, "[totk-input] file: settings page %d\n", page); runtime_settings_page(page);

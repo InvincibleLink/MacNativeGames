@@ -55,7 +55,7 @@ static MNGBotwStatus *botwStatusBox;
         char word[64];if(runtime_setting_word("status-visible.txt",word,sizeof word))self.shown=strcmp(word,"off")!=0;
         int v;if(runtime_setting_word("status-opacity.txt",word,sizeof word)&&sscanf(word,"%d",&v)==1&&v>=40&&v<=100)self.opacity=v;
         double x,y;if(runtime_setting_word("status-position.txt",word,sizeof word)&&sscanf(word,"%lf,%lf",&x,&y)==2&&isfinite(x)&&isfinite(y)){self.px=fmax(0,fmin(1,x));self.py=fmax(0,fmin(1,y));}
-        self.text=[NSTextField labelWithString:@""];self.text.frame=NSMakeRect(12,35,264,184);self.text.font=[NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightMedium];self.text.textColor=NSColor.whiteColor;self.text.maximumNumberOfLines=0;[self addSubview:self.text];
+        self.text=[NSTextField labelWithString:@""];self.text.frame=NSMakeRect(12,35,264,130);self.text.font=[NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightMedium];self.text.textColor=NSColor.whiteColor;self.text.maximumNumberOfLines=0;[self addSubview:self.text];
         NSButton *reset=[NSButton buttonWithTitle:@"重置统计" target:self action:@selector(reset:)];reset.frame=NSMakeRect(180,5,96,25);[self addSubview:reset];
         __weak MNGBotwStatus *weak=self;self.timer=[NSTimer timerWithTimeInterval:.1 repeats:YES block:^(NSTimer *timer){(void)timer;[weak refresh];}];[[NSRunLoop mainRunLoop] addTimer:self.timer forMode:NSRunLoopCommonModes];
         [self refresh];
@@ -101,3 +101,14 @@ static int botw_status_visible(void){return botwStatusBox.shown;}
 static void botw_status_set_visible(int on){botwStatusBox.shown=!!on;runtime_setting_save("status-visible.txt",on?"on":"off","status window");[botwStatusBox refresh];}
 static int botw_status_opacity(void){return botwStatusBox.opacity;}
 static void botw_status_set_opacity(int value){botwStatusBox.opacity=value;char word[16];snprintf(word,sizeof word,"%d",value);runtime_setting_save("status-opacity.txt",word,"status opacity");[botwStatusBox refresh];}
+
+/* Native AppKit capture: wshot intentionally includes only the game picture. */
+void runtime_front_status_shot(const char *path) {
+ NSString *p=[NSString stringWithUTF8String:path?:""];
+ dispatch_async(dispatch_get_main_queue(),^{
+  if(!botwStatusBox||!p.length)return;[botwStatusBox refresh];
+  NSBitmapImageRep *rep=[botwStatusBox bitmapImageRepForCachingDisplayInRect:botwStatusBox.bounds];[botwStatusBox cacheDisplayInRect:botwStatusBox.bounds toBitmapImageRep:rep];
+  BOOL ok=[[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:p atomically:YES];
+  fprintf(stderr,"[player-status] %s %s: %s\n",p.UTF8String,ok?"written":"FAILED",[botwStatusBox.text.stringValue stringByReplacingOccurrencesOfString:@"\n" withString:@" | "].UTF8String);
+ });
+}
